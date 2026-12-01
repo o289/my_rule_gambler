@@ -47,7 +47,7 @@ export interface DiceBoardContext {
 }
 
 export interface DiceBoardAdapter {
-  getDefinition: (seed: number | undefined) => BoardDefinition;
+  getDefinition: (seed: number | undefined, layout: GameState['boardLayout']) => BoardDefinition;
   createState: (definition: BoardDefinition, game: GameState | null) => BoardState;
   onSelect: (cell: CellAddress, context: DiceBoardContext) => void;
   requiresServerBoard?: boolean;
@@ -189,7 +189,8 @@ function App({ connection, boardAdapter }: { connection: DiceConnection; boardAd
   const selected = choice && choice.rollId === roll?.id ? remainingResults.find(result => result.id === choice.dieId) : undefined;
   const displayGame = settlementSnapshot?.game ?? game;
   const seed = displayGame?.boardSeed;
-  const definition = useMemo(() => boardAdapter.getDefinition(seed), [boardAdapter, seed]);
+  const layout = displayGame?.boardLayout;
+  const definition = useMemo(() => boardAdapter.getDefinition(seed, layout), [boardAdapter, seed, layout]);
   const eventRow = settlement ? definition.rows.find(row => row.id === settlement.rowId) : undefined;
   const eventGoal = eventRow ? goalColumn(definition, eventRow) : undefined;
   const eventTarget = useMemo(() => eventGoal && settlement?.columnId === eventGoal.id && eventRow

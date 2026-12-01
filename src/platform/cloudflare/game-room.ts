@@ -417,7 +417,7 @@ export class GameRoomObject {
       }
       clearTimeout(context.timeout);
       context.timeout = undefined;
-      context.id = room.connectDice(context.peer, { token: message.token, dev: message.dev }) ?? '';
+      context.id = room.connectDice(context.peer, message) ?? '';
       if (!context.id) context.socket.close(1008, 'join rejected');
       return;
     }

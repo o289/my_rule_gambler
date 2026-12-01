@@ -3,6 +3,7 @@ import type { CasinoRoomInfo, LobbyState, Seat, ServerMessage as LobbyMessage } 
 import { DEFAULT_GAME_RULES, dicePerPlayer, totalStartingDice } from '../../../shared/contracts/game-rules';
 import type { GameRules } from '../../../shared/contracts/game-rules';
 import type { ClientMessage as DiceClientMessage, DiceResult, Frame, GameState, MatchPlayerSetup, MatchSetup, MatchSettlementEvent, RollKind, RollView, ServerMessage as DiceMessage } from '../../../shared/contracts/dice';
+import type { RandomGoalLayout } from '../../../features/board/model/goal-layout';
 import { createGoalBoard } from '../../../features/board/model/goal-layout';
 import { cellKey, goalColumn } from '../../../features/board/model/board-model';
 import type { BoardDefinition } from '../../../features/board/model/board-model';
@@ -105,6 +106,7 @@ export class Room {
   private lobby: LobbyCountdownState = initialLobbyCountdownState();
   private game: DiceGameState | null = null;
   private boardSeed: number | null = null;
+  private boardLayout?: RandomGoalLayout;
   private boardDefinition: BoardDefinition | null = null;
   private roundNumber = 1;
   private usedBoardSeeds = new Set<number>();
@@ -152,6 +154,7 @@ export class Room {
       rulesRevision: this.rulesRevision,
       game: stableGame ? { ...stableGame, board: [...stableGame.board].map(([key, placement]) => [key, { ...placement }]) } : null,
       boardSeed: this.boardSeed,
+      boardLayout: this.boardLayout,
       roundNumber: this.roundNumber,
       usedBoardSeeds: [...this.usedBoardSeeds],
       matchSeats: this.matchSeats.map(seat => ({ ...seat })),
@@ -187,7 +190,8 @@ export class Room {
     room.rulesRevision = saved.rulesRevision ?? 0;
     room.game = saved.game ? { ...saved.game, board: new Map(saved.game.board) } : null;
     room.boardSeed = saved.boardSeed;
-    room.boardDefinition = saved.boardSeed === null ? null : createGoalBoard(saved.boardSeed);
+    room.boardLayout = saved.boardLayout;
+    room.boardDefinition = saved.boardSeed === null ? null : createGoalBoard(saved.boardSeed, room.boardLayout);
     room.roundNumber = saved.roundNumber;
     room.usedBoardSeeds = new Set(saved.usedBoardSeeds);
     room.matchSeats = saved.matchSeats.map(seat => ({ ...seat }));
@@ -263,6 +267,7 @@ export class Room {
       revision: this.game.revision,
       config: this.game.config,
       boardSeed: this.boardSeed ?? undefined,
+      boardLayout: this.boardLayout,
       placements: [...this.game.board.values()].map(({ row, column, gem, dieId }) => this.mode === 'standard' && dieId
         ? { row, column, gem, dieId }
         : { row, column, gem }),
@@ -296,14 +301,16 @@ export class Room {
     const previous = this.game;
     if (previous && previous.phase !== 'finished') return;
     this.boardSeed = this.nextBoardSeed();
-    this.boardDefinition = createGoalBoard(this.boardSeed);
     if (this.mode === 'standard') {
       this.matchSeats = this.lobby.startedPlayers ?? [];
       this.roundNumber = 1;
       this.completedRows = [];
       this.matchResult = null;
       this.initializeMatchParticipants();
+      const dealtDice = this.totalDice - this.unusedDiceIds.length;
+      this.boardLayout = { version: 1, maxCells: dealtDice };
     }
+    this.boardDefinition = createGoalBoard(this.boardSeed, this.boardLayout);
     this.game = previous
       ? { ...initialDiceGameState(), revision: previous.revision + 1, turnSequence: previous.turnSequence }
       : initialDiceGameState();
@@ -341,7 +348,7 @@ export class Room {
     this.rollSession = null;
     this.rollView = null;
     this.boardSeed = this.nextBoardSeed();
-    this.boardDefinition = createGoalBoard(this.boardSeed);
+    this.boardDefinition = createGoalBoard(this.boardSeed, this.boardLayout);
     this.game = {
       ...initialDiceGameState(),
       turnId: nextTurn.turnId,
@@ -452,7 +459,7 @@ export class Room {
     return participant.id;
   }
 
-  connectDice(peer: DicePeer, options: { token?: string; dev?: boolean }) {
+  connectDice(peer: DicePeer, options: { token?: string; dev?: boolean; boardLayoutVersion?: 1 }) {
     if (this.mode === 'standard') {
       if (!this.game || (!this.started && this.game.phase !== 'finished')) {
         peer.send({ type: 'error', code: 'NOT_STARTED', message: '対戦はまだ始まっていません。' });
@@ -467,6 +474,10 @@ export class Room {
         peer.send({ type: 'error', code: 'PARTICIPANT', message: 'この席は対戦に参加していません。' });
         return null;
       }
+    }
+    if (this.boardLayout && options.boardLayoutVersion !== this.boardLayout.version) {
+      this.sendDiceError(peer, 'BOARD_VERSION', '新しい盤面で遊ぶには、ページを再読み込みしてください。');
+      return null;
     }
     const joined = this.assignParticipant(peer, options.token, options.dev === true);
     if (!joined.participant) {
