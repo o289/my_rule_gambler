@@ -139,7 +139,7 @@ export class DiceConnection {
     this.socket = socket;
     socket.addEventListener('open', () => {
       if (this.socket !== socket) return;
-      this.send({ type: 'join', room: this.room, token: this.token, dev: this.development });
+      this.send({ type: 'join', room: this.room, token: this.token, dev: this.development, boardLayoutVersion: 1 });
     });
     socket.addEventListener('message', event => {
       if (this.socket !== socket || typeof event.data !== 'string') return;

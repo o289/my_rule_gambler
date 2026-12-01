@@ -56,7 +56,7 @@ export async function startDiceServer(options: HttpOptions) {
               }
               room = existing;
               roomPeer = { protocol: 'dice', send: (outgoing, transient) => peer.send(outgoing, transient), close: (code, reason) => peer.close(code, reason) };
-              id = room.connectDice(roomPeer, { token: message.token, dev: message.dev });
+              id = room.connectDice(roomPeer, message);
               controls.joined();
               if (!id) peer.close(1008, 'join rejected');
             } else if (room && id && message.type !== 'join') {

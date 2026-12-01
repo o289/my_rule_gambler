@@ -1,3 +1,5 @@
+import { isRandomGoalLayout } from '../../features/board/model/goal-layout';
+import type { RandomGoalLayout } from '../../features/board/model/goal-layout';
 import { BOARD_ROWS, GEM_ORDER } from '../../features/dice/model/geometry';
 import type { GemId, Quaternion, Vec3 } from '../../features/dice/model/geometry';
 import type { GameRules } from './game-rules';
@@ -56,6 +58,7 @@ export interface GameState {
   revision: number;
   config: RollConfig;
   boardSeed?: number;
+  boardLayout?: RandomGoalLayout;
   placements: readonly Placement[];
   results: readonly DiceResult[];
   remaining: readonly string[];
@@ -129,7 +132,7 @@ export interface Metrics {
 }
 
 export type ClientMessage =
-  | { type: 'join'; room: string; token?: string; dev?: boolean }
+  | { type: 'join'; room: string; token?: string; dev?: boolean; boardLayoutVersion?: 1 }
   | { type: 'roll' | 'reroll'; requestId: string; turnSequence?: number }
   | { type: 'confirm'; rollId: string }
   | { type: 'config'; config: RollConfig }
@@ -170,11 +173,12 @@ export function readClientMessage(value: unknown): ClientMessage | null {
   if (!record(value)) return null;
   switch (value.type) {
     case 'join': {
-      const { room, token, dev } = value;
+      const { room, token, dev, boardLayoutVersion } = value;
       if (typeof room !== 'string' || !roomPattern.test(room)
         || (token !== undefined && (typeof token !== 'string' || !tokenPattern.test(token)))
-        || (dev !== undefined && typeof dev !== 'boolean')) return null;
-      return { type: 'join', room, token, dev };
+        || (dev !== undefined && typeof dev !== 'boolean')
+        || (boardLayoutVersion !== undefined && boardLayoutVersion !== 1)) return null;
+      return { type: 'join', room, token, dev, boardLayoutVersion };
     }
     case 'roll':
     case 'reroll':
@@ -247,6 +251,7 @@ function gameState(value: unknown): value is GameState {
     && (value.phase !== 'finished' || value.turnId === null)
     && int(value.revision) && config(value.config)
     && (value.boardSeed === undefined || int(value.boardSeed, 0, 0xffff_ffff))
+    && (value.boardLayout === undefined || (value.boardSeed !== undefined && isRandomGoalLayout(value.boardLayout)))
     && listOf(value.placements, placement, BOARD_ROWS * GEM_ORDER.length)
     && listOf(value.results, diceResult, 5) && listOf(value.remaining, id, 5)
     && typeof value.placedThisRoll === 'boolean' && typeof value.hasLegalPlacement === 'boolean';
