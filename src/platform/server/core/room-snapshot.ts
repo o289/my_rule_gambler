@@ -1,3 +1,5 @@
+import { isRandomGoalLayout } from '../../../features/board/model/goal-layout';
+import type { RandomGoalLayout } from '../../../features/board/model/goal-layout';
 import type { CasinoRoomInfo, Seat } from '../../../shared/contracts/casino-entry';
 import { dicePerPlayer, isGameRules, totalStartingDice } from '../../../shared/contracts/game-rules';
 import type { GameRules } from '../../../shared/contracts/game-rules';
@@ -39,6 +41,7 @@ export interface RoomSnapshot {
   lobby: LobbyCountdownState;
   game: SavedGame | null;
   boardSeed: number | null;
+  boardLayout?: RandomGoalLayout;
   roundNumber: number;
   usedBoardSeeds: number[];
   matchSeats: Seat[];
@@ -131,6 +134,7 @@ function isRoomSnapshot(value: unknown, expectedInfo: CasinoRoomInfo): value is 
       && !list(value.lobby.startedPlayers, seat, 6))
     || (value.game !== null && !game(value.game))
     || (value.boardSeed !== null && !int(value.boardSeed, 0, 0xffff_ffff))
+    || (value.boardLayout !== undefined && (value.boardSeed === null || !isRandomGoalLayout(value.boardLayout)))
     || !int(value.roundNumber, 1) || !list(value.usedBoardSeeds, item => int(item, 0, 0xffff_ffff), 10_000)
     || !list(value.matchSeats, seat, 6)
     || (value.matchParticipants !== null && !list(value.matchParticipants, savedMatchPlayer, 6))

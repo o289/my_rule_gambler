@@ -62,10 +62,13 @@ test('待機室で確定した席を同じ部屋オブジェクトのダイス�
     const frozen = lobby[0]!.state.startedPlayers;
     assert.deepEqual(frozen?.map(seat => seat.id), lobby.map(peer => peer.welcome.playerId));
 
+    const oldClient = new DiceGuest();
+    assert.equal(room.connectDice(oldClient, { token: lobby[0]!.welcome.token }), null);
+    assert.ok(oldClient.messages.some(message => message.type === 'error' && message.code === 'BOARD_VERSION'));
     const dice = lobby.map(() => new DiceGuest());
     dice.forEach((peer, index) => {
       const welcome = lobby[index]!.welcome;
-      assert.equal(room.connectDice(peer, { token: welcome.token, dev: true }), welcome.playerId);
+      assert.equal(room.connectDice(peer, { boardLayoutVersion: 1, token: welcome.token, dev: true }), welcome.playerId);
     });
     const states = dice.map(peer => peer.messages.find(message => message.type === 'welcome'));
     assert.ok(states.every(message => message?.type === 'welcome'));
@@ -79,7 +82,7 @@ test('待機室で確定した席を同じ部屋オブジェクトのダイス�
     const rolling = [...dice[0]!.messages].reverse().find(message => message.type === 'state' && message.state.phase === 'rolling');
     assert.ok(rolling?.type === 'state' && rolling.roll);
     const rollId = rolling.roll.id;
-    const definition = createGoalBoard(17);
+    const definition = createGoalBoard(17, { version: 1, maxCells: 30 });
     const scoredRowIndex = definition.rows.findIndex(row => row.score < 0 && row.cells && Object.keys(row.cells).length === 1);
     assert.notEqual(scoredRowIndex, -1);
     const scoredRow = definition.rows[scoredRowIndex]!;
@@ -104,7 +107,7 @@ test('待機室で確定した席を同じ部屋オブジェクトのダイス�
     const scoreEvent = settlementMessages[0]?.[0];
     assert.ok(scoreEvent?.type === 'state' && scoreEvent.settlement);
     if (scoreEvent?.type === 'state' && scoreEvent.settlement) {
-      assert.equal(scoreEvent.settlement.points, -10, 'the event carries the actual paid amount');
+      assert.equal(scoreEvent.settlement.points, -60, 'the event carries the actual paid amount');
       assert.equal(scoreEvent.settlement.rowPoints, scoredRow.score);
       assert.equal(scoreEvent.settlement.revision, scoreEvent.state.revision);
       assert.deepEqual(scoreEvent.settlement.beforeRanks.map(player => player.rank), [1, 1]);
@@ -112,18 +115,18 @@ test('待機室で確定した席を同じ部屋オブジェクトのダイス�
       assert.equal(scoreEvent.settlement.gameEnded, false);
     }
     if (placed?.type === 'state') {
-      assert.equal(placed.match?.players[0]?.score, 70, 'the negative goal charges only ten points once');
-      assert.deepEqual(placed.match?.players[0]?.wallet, [{ denomination: 50, count: 1 }, { denomination: 10, count: 2 }]);
+      assert.equal(placed.match?.players[0]?.score, 20, 'the negative goal charges sixty points once');
+      assert.deepEqual(placed.match?.players[0]?.wallet, [{ denomination: 10, count: 2 }]);
       assert.deepEqual(placed.match?.completedRows, [scoredRow.id]);
       room.commandDice(firstId, dice[0]!, place);
       const afterDuplicate = [...dice[0]!.messages].reverse().find(message => message.type === 'state');
       assert.ok(afterDuplicate?.type === 'state');
-      assert.equal(afterDuplicate.match?.players[0]?.score, 70, 'a stale duplicate placement cannot settle twice');
+      assert.equal(afterDuplicate.match?.players[0]?.score, 20, 'a stale duplicate placement cannot settle twice');
       assert.equal(dice[0]!.messages.filter(message => message.type === 'state' && message.settlement).length, 1,
         'a stale duplicate placement does not emit or replay another settlement');
     }
     const replacement = new DiceGuest();
-    room.connectDice(replacement, { token: lobby[0]!.welcome.token });
+    room.connectDice(replacement, { boardLayoutVersion: 1, token: lobby[0]!.welcome.token });
     const resumed = replacement.messages.find(message => message.type === 'welcome');
     assert.ok(resumed?.type === 'welcome');
     if (resumed?.type === 'welcome' && placed?.type === 'state') {
@@ -133,7 +136,7 @@ test('待機室で確定した席を同じ部屋オブジェクトのダイス�
       assert.equal(resumed.state.turnId, placed.state.turnId);
       assert.equal(resumed.state.placements[0]?.dieId, results[0]!.id);
       assert.equal(resumed.match?.players[0]?.diceCount, 14);
-      assert.equal(resumed.match?.players[0]?.score, 70);
+      assert.equal(resumed.match?.players[0]?.score, 20);
       assert.equal(resumed.match?.placedDiceCount, 1);
       room.disconnect(firstId, dice[0]!);
       room.commandDice(firstId, replacement, { type: 'end-turn', revision: placed.state.revision });
@@ -141,7 +144,7 @@ test('待機室で確定した席を同じ部屋オブジェクトのダイス�
       assert.ok(afterOldClose?.type === 'state');
       assert.equal(afterOldClose.state.seats[0]?.online, true, 'a replaced socket closing later cannot mark its seat offline');
     }
-    assert.equal(room.connectDice(new DiceGuest(), { token: String('x').repeat(32) }), null);
+    assert.equal(room.connectDice(new DiceGuest(), { boardLayoutVersion: 1, token: String('x').repeat(32) }), null);
   } finally { registry.dispose(); }
 });
 
@@ -160,7 +163,7 @@ test('2〜6席の通常対戦の開始時に、30個のダイスと初期80点�
       assert.equal(lobby[0]!.state.phase, 'started');
       assert.equal(boardSeedCalls - before, 1, 'the start creates one board and one match');
       const dice = lobby.map(() => new DiceGuest());
-      dice.forEach((peer, index) => room.connectDice(peer, { token: lobby[index]!.welcome.token }));
+      dice.forEach((peer, index) => room.connectDice(peer, { boardLayoutVersion: 1, token: lobby[index]!.welcome.token }));
       const welcomes = dice.map(peer => peer.messages.find(message => message.type === 'welcome'));
       assert.ok(welcomes.every(message => message?.type === 'welcome' && message.match));
       if (welcomes[0]?.type === 'welcome' && welcomes[0].match) {
@@ -193,7 +196,7 @@ test('6人で固定17個を選ぶと全員に102個から17個ずつ配り、共
     }));
     await delay(20);
     const dice = lobby.map(() => new DiceGuest());
-    dice.forEach((peer, index) => room.connectDice(peer, { token: lobby[index]!.welcome.token }));
+    dice.forEach((peer, index) => room.connectDice(peer, { boardLayoutVersion: 1, token: lobby[index]!.welcome.token }));
     const welcome = dice[0]?.messages.find(message => message.type === 'welcome');
     assert.ok(welcome?.type === 'welcome' && welcome.match);
     assert.equal(welcome.match.totalDice, 102);
@@ -207,11 +210,11 @@ test('6人で固定17個を選ぶと全員に102個から17個ずつ配り、共
   } finally { room.dispose(); }
 });
 
-test('2人の固定8個を使い切ると未完成盤面で再配布し、保存復元後も次ラウンドを開始する', async () => {
+test('旧形式の固定8個対戦は未完成盤面で再配布し、保存復元後も旧方式で次ラウンドを開始する', async () => {
   let seed = 200;
   const timedRuntime: RoomRuntime = { ...runtime, createBoardSeed: () => seed++ };
   const info = { id: 'f8a00002', name: '固定8個' };
-  const room = new Room(info, timedRuntime, { mode: 'standard', countdownMs: 5 });
+  let room = new Room(info, timedRuntime, { mode: 'standard', countdownMs: 5 });
   let restored: Room | null = null;
   try {
     const lobby = [new LobbyGuest(), new LobbyGuest()];
@@ -223,6 +226,13 @@ test('2人の固定8個を使い切ると未完成盤面で再配布し、保存
       type: 'ready', ready: true, rulesRevision: 1,
     }));
     await delay(20);
+    const legacySnapshot = room.snapshot();
+    assert.deepEqual(legacySnapshot.boardLayout, { version: 1, maxCells: 16 });
+    delete legacySnapshot.boardLayout;
+    const legacyRoom = Room.restore(info, timedRuntime, legacySnapshot);
+    assert.ok(legacyRoom);
+    room.dispose();
+    room = legacyRoom;
     const dice = lobby.map(() => new DiceGuest());
     dice.forEach((peer, index) => room.connectDice(peer, { token: lobby[index]!.welcome.token }));
     const definition = createGoalBoard(seed - 1);
@@ -316,6 +326,7 @@ test('2人の固定8個を使い切ると未完成盤面で再配布し、保存
     const newRound = resumed[0]?.messages.find(message => message.type === 'welcome');
     assert.ok(newRound?.type === 'welcome' && newRound.match);
     assert.equal(newRound.match.roundNumber, 2);
+    assert.equal(newRound.state.boardLayout, undefined);
     assert.equal(newRound.match.rules.startingDice, 8);
     assert.deepEqual(newRound.match.players.map(player => player.diceCount), [8, 8]);
     assert.equal(newRound.match.unusedDiceCount, 14);
@@ -335,7 +346,7 @@ test('保存した部屋状態から座席を復元し、未確定の物理ロ�
   await delay(20);
 
   const dice = [new DiceGuest(), new DiceGuest()];
-  dice.forEach((peer, index) => room.connectDice(peer, { token: lobby[index]!.welcome.token }));
+  dice.forEach((peer, index) => room.connectDice(peer, { boardLayoutVersion: 1, token: lobby[index]!.welcome.token }));
   const firstId = lobby[0]!.welcome.playerId;
   room.commandDice(firstId, dice[0]!, { type: 'roll', requestId: 'interrupted-roll', turnSequence: 1 });
   const rolling = [...dice[0]!.messages].reverse().find(message => message.type === 'state' && message.state.phase === 'rolling');
@@ -349,14 +360,19 @@ test('保存した部屋状態から座席を復元し、未確定の物理ロ�
 
   const snapshot = room.snapshot();
   assert.equal(snapshot.version, 1, 'the active persistence format is explicitly versioned');
+  assert.deepEqual(snapshot.boardLayout, { version: 1, maxCells: 30 });
+  assert.equal(Room.restore(info, runtime, { ...snapshot, boardLayout: { version: 2, maxCells: 30 } }), null);
   assert.equal(snapshot.game?.phase, 'ready', 'a physics result that was not confirmed is not durable');
   assert.equal(snapshot.rollView, null);
   const restored = Room.restore(info, runtime, snapshot);
   assert.ok(restored);
   const returned = new DiceGuest();
-  assert.equal(restored.connectDice(returned, { token: lobby[0]!.welcome.token }), firstId);
+  assert.equal(restored.connectDice(returned, { boardLayoutVersion: 1, token: lobby[0]!.welcome.token }), firstId);
   const welcome = returned.messages.find(message => message.type === 'welcome');
   assert.ok(welcome?.type === 'welcome');
+  assert.deepEqual(welcome.state.boardLayout, snapshot.boardLayout);
+  assert.equal(welcome.state.boardSeed, snapshot.boardSeed);
+  assert.equal(readServerMessage({ ...welcome, state: { ...welcome.state, boardLayout: { version: 2, maxCells: 30 } } }), null);
   assert.equal(welcome.state.phase, 'ready');
   assert.equal(welcome.roll, null);
   assert.equal(welcome.match?.players.find(player => player.id === firstId)?.score, 80);
@@ -396,7 +412,7 @@ test('プレビュー用の部屋を対戦用の16進数8桁の部屋IDから分
 });
 
 test('通常対戦では最後の出目を使い切った場合と、確定後に配置先がない場合に手番を渡す', async () => {
-  const definition = createGoalBoard(17);
+  const definition = createGoalBoard(17, { version: 1, maxCells: 30 });
   const firstCells = definition.rows.flatMap((row, rowIndex) => {
     const cell = nextOpenCell(definition, new Set<string>(), row.id);
     const gem = cell && requiredGemAt(definition, cell);
@@ -413,7 +429,7 @@ test('通常対戦では最後の出目を使い切った場合と、確定後�
     lobby.forEach(peer => room.commandLobby(peer.welcome.playerId, peer, { type: 'ready', ready: true }));
     await delay(20);
     const dice = [new DiceGuest(), new DiceGuest()];
-    dice.forEach((peer, index) => room.connectDice(peer, { token: lobby[index]!.welcome.token }));
+    dice.forEach((peer, index) => room.connectDice(peer, { boardLayoutVersion: 1, token: lobby[index]!.welcome.token }));
     const firstId = lobby[0]!.welcome.playerId;
     const secondId = lobby[1]!.welcome.playerId;
 
@@ -473,7 +489,7 @@ test('通常対戦では最後の出目を使い切った場合と、確定後�
     lobby.forEach(peer => room.commandLobby(peer.welcome.playerId, peer, { type: 'ready', ready: true }));
     await delay(20);
     const dice = [new DiceGuest(), new DiceGuest()];
-    dice.forEach((peer, index) => room.connectDice(peer, { token: lobby[index]!.welcome.token }));
+    dice.forEach((peer, index) => room.connectDice(peer, { boardLayoutVersion: 1, token: lobby[index]!.welcome.token }));
     const playerId = lobby[0]!.welcome.playerId;
 
     room.commandDice(playerId, dice[0]!, { type: 'roll', requestId: 'topaz-start', turnSequence: 1 });
@@ -528,7 +544,7 @@ test('通常対戦では最後の出目を使い切った場合と、確定後�
 });
 
 test('最高得点が500点未満で盤面が埋まったら得失点を通知し、全30個のダイスで次のラウンドを始める', async () => {
-  const registry = new RoomRegistry(runtime, 5);
+  const registry = new RoomRegistry({ ...runtime, createBoardSeed: () => 1 }, 5);
   try {
     const room = registry.create({ id: 'f011b0a2', name: '完成盤面' });
     assert.ok(room);
@@ -537,9 +553,9 @@ test('最高得点が500点未満で盤面が埋まったら得失点を通知�
     lobby.forEach(peer => room.commandLobby(peer.welcome.playerId, peer, { type: 'ready', ready: true }));
     await delay(20);
     const dice = [new DiceGuest(), new DiceGuest()];
-    dice.forEach((peer, index) => room.connectDice(peer, { token: lobby[index]!.welcome.token }));
+    dice.forEach((peer, index) => room.connectDice(peer, { boardLayoutVersion: 1, token: lobby[index]!.welcome.token }));
     const ids = lobby.map(peer => peer.welcome.playerId);
-    const definition = createGoalBoard(17);
+    const definition = createGoalBoard(1, { version: 1, maxCells: 30 });
     const targets = definition.rows.flatMap((row, rowIndex) => playableColumns(definition, row).flatMap(column => {
       const gem = requiredGemAt(definition, { rowId: row.id, columnId: column.id });
       return gem ? [{ rowIndex, column: definition.columns.findIndex(item => item.id === column.id), gem }] : [];
@@ -593,7 +609,8 @@ test('最高得点が500点未満で盤面が埋まったら得失点を通知�
     assert.equal(finalState.phase, 'ready');
     assert.equal(finalState.turnSequence, 6, 'the next round starts at the seat after the final placer');
     assert.equal(finalState.revision, 31, 'revision remains monotonic across the new board');
-    assert.equal(finalState.boardSeed, 18, 'a repeated runtime seed is advanced to make a fresh board identity');
+    assert.deepEqual(finalState.boardLayout, { version: 1, maxCells: 30 });
+    assert.equal(finalState.boardSeed, 2, 'a repeated runtime seed is advanced to make a fresh board identity');
     const finalRound = [...dice[0]!.messages].reverse().find(item => item.type === 'state' && item.match?.result?.status === 'continue');
     assert.ok(finalRound?.type === 'state' && finalRound.match);
     assert.equal(finalRound.state.placements.length, 21);
@@ -615,7 +632,7 @@ test('最高得点が500点未満で盤面が埋まったら得失点を通知�
     const nextPlayerIndex = ids.indexOf(finalState.turnId);
     assert.notEqual(nextPlayerIndex, -1);
     const nextPeer = dice[nextPlayerIndex]!;
-    const staleRoll = [...dice[0]!.messages].reverse().find(item => item.type === 'state' && item.state.boardSeed === 17 && item.roll);
+    const staleRoll = [...dice[0]!.messages].reverse().find(item => item.type === 'state' && item.state.boardSeed === 1 && item.roll);
     assert.ok(staleRoll?.type === 'state' && staleRoll.roll);
     room.commandDice(finalState.turnId, nextPeer, {
       type: 'end-turn', revision: finalRound.state.revision, turnSequence: finalRound.state.turnSequence,
@@ -631,7 +648,7 @@ test('最高得点が500点未満で盤面が埋まったら得失点を通知�
 });
 
 test('4人対戦で盤面が埋まったら各7個を再配布し、残り2個を未使用にして得点を引き継ぐ', async () => {
-  const registry = new RoomRegistry(runtime, 5);
+  const registry = new RoomRegistry({ ...runtime, createBoardSeed: () => 1 }, 5);
   try {
     const room = registry.create({ id: '4d1ce004', name: '4人再配分' });
     assert.ok(room);
@@ -640,9 +657,9 @@ test('4人対戦で盤面が埋まったら各7個を再配布し、残り2個�
     lobby.forEach(peer => room.commandLobby(peer.welcome.playerId, peer, { type: 'ready', ready: true }));
     await delay(20);
     const dice = lobby.map(() => new DiceGuest());
-    dice.forEach((peer, index) => room.connectDice(peer, { token: lobby[index]!.welcome.token }));
+    dice.forEach((peer, index) => room.connectDice(peer, { boardLayoutVersion: 1, token: lobby[index]!.welcome.token }));
     const ids = lobby.map(peer => peer.welcome.playerId);
-    const definition = createGoalBoard(17);
+    const definition = createGoalBoard(1, { version: 1, maxCells: 28 });
     const targets = definition.rows.flatMap((row, rowIndex) => playableColumns(definition, row).flatMap(column => {
       const gem = requiredGemAt(definition, { rowId: row.id, columnId: column.id });
       return gem ? [{ rowIndex, column: definition.columns.findIndex(item => item.id === column.id), gem }] : [];
@@ -709,7 +726,7 @@ test('4人対戦で盤面が埋まったら各7個を再配布し、残り2個�
 });
 
 test('500点に達すると対戦が終了し、各自で待機室に戻ってから新しい対戦を始められる', async () => {
-  const registry = new RoomRegistry(runtime, 5);
+  const registry = new RoomRegistry({ ...runtime, createBoardSeed: () => 54198 }, 5);
   try {
     const room = registry.create({ id: 'c0ffee22', name: '終局と再接続' });
     assert.ok(room);
@@ -718,7 +735,7 @@ test('500点に達すると対戦が終了し、各自で待機室に戻って�
     lobby.forEach(peer => room.commandLobby(peer.welcome.playerId, peer, { type: 'ready', ready: true }));
     await delay(20);
     const dice = [new DiceGuest(), new DiceGuest()];
-    dice.forEach((peer, index) => room.connectDice(peer, { token: lobby[index]!.welcome.token }));
+    dice.forEach((peer, index) => room.connectDice(peer, { boardLayoutVersion: 1, token: lobby[index]!.welcome.token }));
     const ids = lobby.map(peer => peer.welcome.playerId);
     const latest = (peer: DiceGuest) => {
       const message = [...peer.messages].reverse().find(item => item.type === 'state' || item.type === 'welcome');
@@ -726,7 +743,7 @@ test('500点に達すると対戦が終了し、各自で待機室に戻って�
       return message;
     };
     const playTargets = (roundSeed: number, round: number) => {
-      const definition = createGoalBoard(roundSeed);
+      const definition = createGoalBoard(roundSeed, { version: 1, maxCells: 30 });
       const positivePrefixes = definition.rows.flatMap((row, rowIndex) => row.score > 0
         ? playableColumns(definition, row).slice(0, -1).map(column => ({
           rowIndex, column: definition.columns.findIndex(item => item.id === column.id), gem: requiredGemAt(definition, { rowId: row.id, columnId: column.id }),
@@ -788,10 +805,10 @@ test('500点に達すると対戦が終了し、各自で待機室に戻って�
       return lastPlacement;
     };
 
-    playTargets(17, 1);
+    playTargets(54198, 1);
     const afterFirstRound = latest(dice[0]!);
     assert.equal(afterFirstRound.type === 'state' || afterFirstRound.type === 'welcome' ? afterFirstRound.match?.roundNumber : 0, 2);
-    const secondRoundLast = playTargets(18, 2);
+    const secondRoundLast = playTargets(54199, 2);
     const finished = latest(dice[0]!);
     assert.ok(finished.type === 'state');
     assert.equal(finished.state.phase, 'finished');
@@ -799,7 +816,7 @@ test('500点に達すると対戦が終了し、各自で待機室に戻って�
     assert.equal(finished.roll, null);
     assert.equal(finished.match?.roundNumber, 2);
     assert.deepEqual(finished.match?.rules, { victoryPoints: 500, startingDice: 'official' });
-    assert.deepEqual(finished.match?.result, { status: 'won', highestScore: 500, winners: [ids[0]] });
+    assert.deepEqual(finished.match?.result, { status: 'won', highestScore: 580, winners: [ids[0]] });
     assert.equal(finished.state.placements.length, 20, 'the empty penalty goal does not delay victory');
     assert.equal(finished.match?.completedRows.length, 5);
     const finalEvents = dice[0]!.messages.filter(item => item.type === 'state' && item.settlement?.gameEnded);
@@ -811,12 +828,12 @@ test('500点に達すると対戦が終了し、各自で待機室に戻って�
       assert.equal(eventMessage.settlement.roundNumber, 2);
       assert.equal(eventMessage.settlement.playerId, ids[0], 'the player who reached 500 triggers victory');
       assert.equal(eventMessage.settlement.afterRanks.find(item => item.rank === 1)?.id, ids[0]);
-      assert.deepEqual(settlementStages(eventMessage.settlement, createGoalBoard(eventMessage.settlement.boardSeed))
+      assert.deepEqual(settlementStages(eventMessage.settlement, createGoalBoard(eventMessage.settlement.boardSeed, eventMessage.state.boardLayout))
         .map(stage => stage.kind === 'effect' ? stage.request.kind : stage.kind),
       ['placement', 'score', 'bank', 'JACKPOT_VICTORY'], 'the actual terminal settlement plays score and bank before the winner effect');
     }
     const replacement = new DiceGuest();
-    room.connectDice(replacement, { token: lobby[0]!.welcome.token });
+    room.connectDice(replacement, { boardLayoutVersion: 1, token: lobby[0]!.welcome.token });
     const resumed = replacement.messages.find(item => item.type === 'welcome');
     assert.ok(resumed?.type === 'welcome');
     if (resumed?.type === 'welcome') {
@@ -855,7 +872,7 @@ test('500点に達すると対戦が終了し、各自で待機室に戻って�
     room.exitLobby(visitor.welcome.playerId, visitor);
 
     const otherDice = new DiceGuest();
-    room.connectDice(otherDice, { token: lobby[1]!.welcome.token });
+    room.connectDice(otherDice, { boardLayoutVersion: 1, token: lobby[1]!.welcome.token });
     assert.deepEqual(latest(otherDice).match?.result, finished.match?.result, 'a player can reconnect to their result after the lobby reopens');
     room.commandDice(ids[1]!, otherDice, { type: 'return-lobby', ready: false, revision });
     assert.ok(otherDice.messages.some(message => message.type === 'lobby-returned'));
@@ -872,7 +889,7 @@ test('500点に達すると対戦が終了し、各自で待機室に戻って�
     assert.equal(replay.state.phase, 'started');
 
     const rematch = new DiceGuest();
-    room.connectDice(rematch, { token: lobby[0]!.welcome.token });
+    room.connectDice(rematch, { boardLayoutVersion: 1, token: lobby[0]!.welcome.token });
     const reset = latest(rematch);
     assert.equal(reset.state.phase, 'ready');
     assert.equal(reset.state.turnId, ids[0]);
@@ -885,7 +902,7 @@ test('500点に達すると対戦が終了し、各自で待機室に戻って�
     assert.deepEqual(reset.match?.rules, rematchRules);
     assert.deepEqual(reset.match?.players.map(player => [player.score, player.diceCount]), [[80, 12], [80, 12]]);
     const rematchGuest = new DiceGuest();
-    room.connectDice(rematchGuest, { token: lobby[1]!.welcome.token });
+    room.connectDice(rematchGuest, { boardLayoutVersion: 1, token: lobby[1]!.welcome.token });
     assert.deepEqual(latest(rematchGuest).match?.rules, rematchRules);
   } finally { registry.dispose(); }
 });

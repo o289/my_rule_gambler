@@ -37,7 +37,7 @@ function onSelect(cell: CellAddress, context: DiceBoardContext) {
 }
 
 const boardAdapter: DiceBoardAdapter = {
-  getDefinition: seed => seed === undefined ? legacyDefinition : createGoalBoard(seed),
+  getDefinition: (seed, layout) => seed === undefined ? legacyDefinition : createGoalBoard(seed, layout),
   createState: createBoardState,
   onSelect,
   requiresServerBoard: gameRoom,

@@ -97,8 +97,8 @@ test('通常起動ではカジノとダイスの接続を同じ部屋につな�
     const gameHost = new DiceClient(servers.dicePort);
     const gameGuest = new DiceClient(servers.dicePort);
     sockets.push(gameHost.socket, gameGuest.socket);
-    await gameHost.send({ type: 'join', room: first.room.id, token: first.token, dev: true });
-    await gameGuest.send({ type: 'join', room: first.room.id, token: second.token, dev: true });
+    await gameHost.send({ type: 'join', boardLayoutVersion: 1, room: first.room.id, token: first.token, dev: true });
+    await gameGuest.send({ type: 'join', boardLayoutVersion: 1, room: first.room.id, token: second.token, dev: true });
     const diceFirst = await gameHost.wait('welcome');
     const diceSecond = await gameGuest.wait('welcome');
     assert.equal(diceFirst.type, 'welcome');
@@ -115,7 +115,7 @@ test('通常起動ではカジノとダイスの接続を同じ部屋につな�
 
     const excluded = new DiceClient(servers.dicePort);
     sockets.push(excluded.socket);
-    await excluded.send({ type: 'join', room: first.room.id, token: absentSeat.token });
+    await excluded.send({ type: 'join', boardLayoutVersion: 1, room: first.room.id, token: absentSeat.token });
     const excludedMessage = await excluded.wait('error');
     assert.equal(excludedMessage.type, 'error');
     assert.equal(excludedMessage.code, 'PARTICIPANT');

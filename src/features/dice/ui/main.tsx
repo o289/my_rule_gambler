@@ -26,7 +26,7 @@ import { BoardPlacementLight, locateCell } from '../../effects/ui/board-scene';
 import { BankAudio } from '../../bank/ui/bank-audio';
 import { SettlementBank } from './settlement-bank';
 import { SoundManager } from '../../effects/ui/sound';
-import { canShowPreviewEndTurn, canSwitchDiceMainPanel, panelForTurnChange } from '../model/main-area';
+import { canShowPreviewEndTurn, canSwitchDiceMainPanel, panelForTurnChange, shouldShowTurnAnnouncement, standardTurnKey } from '../model/main-area';
 import type { DiceMainPanel } from '../model/main-area';
 import './style.css';
 import '../../effects/ui/board-score/score-effect.css';
@@ -47,7 +47,7 @@ export interface DiceBoardContext {
 }
 
 export interface DiceBoardAdapter {
-  getDefinition: (seed: number | undefined) => BoardDefinition;
+  getDefinition: (seed: number | undefined, layout: GameState['boardLayout']) => BoardDefinition;
   createState: (definition: BoardDefinition, game: GameState | null) => BoardState;
   onSelect: (cell: CellAddress, context: DiceBoardContext) => void;
   requiresServerBoard?: boolean;
@@ -146,11 +146,12 @@ function App({ connection, boardAdapter }: { connection: DiceConnection; boardAd
     rollReady: Boolean(roll && roll.id === info.tray),
     rollId: roll?.id ?? null,
   });
-  const trayRoll = presentationMode === 'roll' ? roll : null;
+  const availableTrayRoll = presentationMode === 'roll' ? roll : null;
   const own = Boolean(game?.turnId && game.turnId === info.playerId);
   const inPlacement = game?.phase === 'placement';
   const hasStandardMatch = info.match !== null;
-  const [announcedTurnSequence, setAnnouncedTurnSequence] = useState<number | null>(null);
+  const [announcement, setAnnouncement] = useState<{ key: string; complete: boolean } | null>(null);
+  const turnKey = hasStandardMatch && !info.match?.result ? standardTurnKey(game) : null;
   const current = game?.seats.find(item => item.id === game.turnId);
   const settlementKey = settlement ? `${settlement.boardSeed}:${settlement.revision}` : null;
   const boardRef = useRef<HTMLElement>(null);
@@ -159,23 +160,28 @@ function App({ connection, boardAdapter }: { connection: DiceConnection; boardAd
   const reducedMotion = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
   const placementRevision = info.placement?.revision;
   const [shownPlacement, setShownPlacement] = useState(-1);
-  const placementPlaying = hasStandardMatch && !settlement && !trayRoll && !reducedMotion
+  const placementPlaying = hasStandardMatch && !settlement && !availableTrayRoll && !reducedMotion
     && placementRevision !== undefined && placementRevision > shownPlacement;
 
-  useEffect(() => {
-    if (!hasStandardMatch || settlement || trayRoll || placementPlaying || !game || game.phase !== 'ready' || game.turnSequence < 1 || info.match?.result) return;
-    const sequence = game.turnSequence;
-    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      ? REDUCED_TURN_CHANGE_DURATION_MS : TURN_CHANGE_DURATION_MS;
-    const timer = window.setTimeout(() => setAnnouncedTurnSequence(sequence), duration);
+  const turnNeedsAnnouncement = shouldShowTurnAnnouncement(turnKey, announcement, Boolean(
+    current && game?.phase === 'ready' && !settlement && !availableTrayRoll && !placementPlaying,
+  ));
+  const trayRoll = turnNeedsAnnouncement ? null : availableTrayRoll;
+  useLayoutEffect(() => {
+    if (!turnKey || !turnNeedsAnnouncement) return;
+    setAnnouncement({ key: turnKey, complete: false });
+    const duration = reducedMotion ? REDUCED_TURN_CHANGE_DURATION_MS : TURN_CHANGE_DURATION_MS;
+    const timer = window.setTimeout(() => setAnnouncement({ key: turnKey, complete: true }), duration);
     return () => window.clearTimeout(timer);
-  }, [hasStandardMatch, settlement, trayRoll, placementPlaying, game?.phase, game?.turnSequence, Boolean(info.match?.result)]);
-  const turnNeedsAnnouncement = Boolean(hasStandardMatch && game?.phase === 'ready' && game.turnSequence > 0
-    && !settlement && !trayRoll && !placementPlaying && !info.match?.result && announcedTurnSequence !== game.turnSequence);
-  const turnGateReady = !turnNeedsAnnouncement;
-  const showTurnChange = Boolean(turnNeedsAnnouncement && current && game);
+  }, [turnKey, turnNeedsAnnouncement, reducedMotion]);
+
   const canAct = own && info.status === 'online' && !info.pending && !info.match?.result
-    && !settlement && !trayRoll && !placementPlaying && turnGateReady;
+    && !settlement && !availableTrayRoll && !placementPlaying && !turnNeedsAnnouncement;
+  useEffect(() => {
+    if (canAct && game?.phase === 'ready' && turnKey && announcement?.key === turnKey && announcement.complete) {
+      connection.rollInitialTurn(turnKey);
+    }
+  }, [canAct, game?.phase, turnKey, announcement, connection]);
   const devReroll = Boolean(info.dev && game && !game.placedThisRoll);
   const [monitor, setMonitor] = useState(false);
   const [fps, setFps] = useState<number | null>(null);
@@ -189,7 +195,8 @@ function App({ connection, boardAdapter }: { connection: DiceConnection; boardAd
   const selected = choice && choice.rollId === roll?.id ? remainingResults.find(result => result.id === choice.dieId) : undefined;
   const displayGame = settlementSnapshot?.game ?? game;
   const seed = displayGame?.boardSeed;
-  const definition = useMemo(() => boardAdapter.getDefinition(seed), [boardAdapter, seed]);
+  const layout = displayGame?.boardLayout;
+  const definition = useMemo(() => boardAdapter.getDefinition(seed, layout), [boardAdapter, seed, layout]);
   const eventRow = settlement ? definition.rows.find(row => row.id === settlement.rowId) : undefined;
   const eventGoal = eventRow ? goalColumn(definition, eventRow) : undefined;
   const eventTarget = useMemo(() => eventGoal && settlement?.columnId === eventGoal.id && eventRow
@@ -320,6 +327,7 @@ function App({ connection, boardAdapter }: { connection: DiceConnection; boardAd
   const surface = trayRoll ? 'dice' : bankSettlement ? 'bank' : 'board';
   const canSwitchPanel = canSwitchDiceMainPanel({
     canAct,
+    automaticInitialRoll: hasStandardMatch,
     phase: game?.phase,
     hasLegalPlacement: Boolean(game?.hasLegalPlacement),
     remainingDice: game?.remaining.length ?? 0,
@@ -348,12 +356,12 @@ function App({ connection, boardAdapter }: { connection: DiceConnection; boardAd
   }, [surface]);
   useEffect(() => { setFps(null); }, [trayRoll?.id]);
   useLayoutEffect(() => {
-    const waitingForLocalTurnGate = own && turnNeedsAnnouncement;
+    const waitingForLocalTurnGate = own && hasStandardMatch && game?.phase === 'ready';
     if (surface !== 'board' || (!canSwitchPanel && !showPreviewEndTurn && !waitingForLocalTurnGate)) {
       mainPanelFocus.current = null;
       setMainPanel('board');
     }
-  }, [surface, canSwitchPanel, showPreviewEndTurn, own, turnNeedsAnnouncement]);
+  }, [surface, canSwitchPanel, showPreviewEndTurn, own, hasStandardMatch, game?.phase]);
   const previousTurnSequence = useRef<number | null>(null);
   useLayoutEffect(() => {
     const sequence = game?.turnSequence ?? null;
@@ -429,7 +437,7 @@ function App({ connection, boardAdapter }: { connection: DiceConnection; boardAd
             onClick={() => connection.send({ type: 'end-turn', revision: game.revision, turnSequence: game.turnSequence })}>END TURN</button>}
         </div>}
         <div id="main-area-content">
-        {showTurnChange && current ? <TurnChangeMainScene key={game?.turnSequence} player={{ playerName: current.name, isLocal: own }} reduced={reducedMotion} />
+        {turnNeedsAnnouncement && current ? <TurnChangeMainScene key={turnKey} player={{ playerName: current.name, isLocal: own }} reduced={reducedMotion} />
           : trayRoll ? <DiceRollPanel key={trayRoll.id} roll={trayRoll} info={info} setFps={setFps}
           onConfirm={confirm} onDismiss={dismissRoll} stream={connection.frames} onCup={cupSound} />
           : bankSettlement ? <SettlementBank key={settlementKey} event={bankSettlement.event} player={bankSettlement.player}
@@ -448,18 +456,18 @@ function App({ connection, boardAdapter }: { connection: DiceConnection; boardAd
                 <button type="button" id="end-turn" className="quiet"
                   disabled={!canAct || (game.hasLegalPlacement && !game.placedThisRoll)}
                   onClick={() => connection.send({ type: 'end-turn', revision: game.revision, turnSequence: game.turnSequence })}>END TURN</button>
-              </div> : <button type="button" id="roll-dice" className="gold-button"
+              </div> : !hasStandardMatch && <button type="button" id="roll-dice" className="gold-button"
                 disabled={!canAct || game?.phase !== 'ready'} onClick={() => connection.roll('roll')}>ROLL DICE</button>}
             </div>
             <p className="turn-note">
               {game?.turnNotice === 'no-legal-placement' ? '置けるマスがありません。手番を交代しました。'
                 : !own ? '手番のプレイヤーの操作を待っています。'
-                : !turnGateReady ? '手番の案内を表示しています。'
+                : turnNeedsAnnouncement ? '手番の案内を表示しています。'
                 : inPlacement && game?.hasLegalPlacement ? '出目を選び、行の左端の空きマスに置きます。'
                 : inPlacement && game?.placedThisRoll && game.remaining.length ? '置けるマスがなくても、未配置ダイスを振り直すか手番を終了できます。'
                 : inPlacement && devReroll ? '開発モードでは配置前の振り直しも試せます。'
                 : inPlacement ? '置けるダイスがなければ、手番を終了します。'
-                : 'カップを傾けてダイスを振ります。'}
+                : hasStandardMatch ? '最初の投擲を待っています。' : 'カップを傾けてダイスを振ります。'}
             </p>
             {comebackHint && <p className="comeback-hint" role="status">
               あと1マスで逆転：{comebackHint.points}点の得点マスに

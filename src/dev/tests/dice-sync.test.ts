@@ -3,11 +3,15 @@ import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
+import { DiceConnection } from '../../features/dice/ui/connection';
+import { standardTurnKey } from '../../features/dice/model/main-area';
+import { DEFAULT_CONFIG } from '../../shared/contracts/dice';
+import { DEFAULT_GAME_RULES } from '../../shared/contracts/game-rules';
 import { createGoalBoard } from '../../features/board/model/goal-layout';
 import { nextOpenCell, requiredGemAt } from '../../features/board/model/board-model';
 import { startDiceServer } from '../../platform/local-demo-servers/dice/server/http';
 import { parseJson, readServerMessage } from '../../shared/contracts/dice';
-import type { ClientMessage, ServerMessage } from '../../shared/contracts/dice';
+import type { ClientMessage, GameState, MatchSetup, ServerMessage } from '../../shared/contracts/dice';
 
 class Client {
   readonly socket: WebSocket;
@@ -168,4 +172,70 @@ test('新しいダイス部屋では接続が1人でもダイスを振れる', a
     const rolling = await player.wait('state', message => message.state.phase === 'rolling');
     assert.ok(rolling.roll);
   } finally { server.close(); }
+});
+
+function initialRollConnection() {
+  const connection = new DiceConnection(false, 'test-table');
+  const sent: ClientMessage[] = [];
+  let socketOpen = true;
+  connection.send = message => {
+    if (!socketOpen) return false;
+    sent.push(message);
+    return true;
+  };
+  const state: GameState = {
+    seats: [], turnId: 'owner', turnSequence: 1, turnNotice: null, phase: 'ready', revision: 1,
+    config: DEFAULT_CONFIG, boardSeed: 17, placements: [], results: [], remaining: [],
+    placedThisRoll: false, hasLegalPlacement: false,
+  };
+  const match: MatchSetup = {
+    roundNumber: 1, totalDice: 30, rules: DEFAULT_GAME_RULES, unusedDiceCount: 0, placedDiceCount: 0,
+    completedRows: [], result: null, players: [],
+  };
+  const welcome = (game = state, playerId = 'owner') => connection['receive']({
+    type: 'welcome', playerId, state: game, match, token: 'token', view: false, roll: null, dev: false,
+  });
+  const key = standardTurnKey(state);
+  assert.ok(key);
+  return { connection, sent, state, match, welcome, key, setSocketOpen: (value: boolean) => { socketOpen = value; } };
+}
+
+test('自動投擲は当番の最新手番でだけ送信し、未送信の失敗後は再接続から開始する', () => {
+  const { connection, sent, welcome, key, state, setSocketOpen } = initialRollConnection();
+  welcome(state, 'observer');
+  assert.equal(connection.rollInitialTurn(key), false);
+  welcome();
+  assert.equal(connection.rollInitialTurn('stale-turn'), false);
+  setSocketOpen(false);
+  assert.equal(connection.rollInitialTurn(key), false);
+  assert.equal(sent.length, 0);
+  setSocketOpen(true);
+  welcome();
+  assert.equal(connection.rollInitialTurn(key), true);
+  assert.equal(connection.rollInitialTurn(key), false);
+  assert.deepEqual(sent.map(message => message.type === 'roll' ? message.turnSequence : null), [1]);
+
+  welcome({ ...state, phase: 'rolling' });
+  assert.equal(connection.rollInitialTurn(key), false, '受理済みの投擲を再接続で再送しない');
+});
+
+test('自動投擲は同じ準備状態での再接続から一度だけ再送し、次の試合では開始できる', () => {
+  const { connection, sent, state, match, welcome, key } = initialRollConnection();
+  welcome();
+  assert.equal(connection.rollInitialTurn(key), true);
+  connection['receive']({ type: 'state', state, match, roll: null });
+  assert.equal(connection.rollInitialTurn(key), false, '通常の状態更新では再送しない');
+  welcome();
+  assert.equal(connection.rollInitialTurn(key), true);
+  welcome();
+  assert.equal(connection.rollInitialTurn(key), false);
+  const rematch = { ...state, boardSeed: 18, turnSequence: 2 };
+  const rematchKey = standardTurnKey(rematch);
+  assert.ok(rematchKey);
+  welcome(rematch);
+  assert.equal(connection.rollInitialTurn(rematchKey), true);
+  connection['receive']({ type: 'error', code: 'PHASE', message: '現在の状態では振れません。' });
+  welcome(rematch);
+  assert.equal(connection.rollInitialTurn(rematchKey), false, '拒否を受けた手番を自動で再送しない');
+  assert.equal(sent.length, 3);
 });

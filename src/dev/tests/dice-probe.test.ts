@@ -159,8 +159,8 @@ class DiceRoomClient {
   close() { this.socket.terminate(); }
 }
 
-function firstLegalPlacement(seed: number, results: readonly { id: string; gem: string }[]) {
-  const board = createGoalBoard(seed);
+function firstLegalPlacement(seed: number, results: readonly { id: string; gem: string }[], layout?: Parameters<typeof createGoalBoard>[1]) {
+  const board = createGoalBoard(seed, layout);
   for (const [rowIndex, row] of board.rows.entries()) {
     const cell = nextOpenCell(board, new Set<string>(), row.id);
     if (!cell) continue;
@@ -345,8 +345,8 @@ async function verifyRoomAdmission(endpoint: string, pageUrl: URL) {
     gameDiceA = new DiceRoomClient(diceBase.toString(), gameRoom.id);
     gameDiceB = new DiceRoomClient(diceBase.toString(), gameRoom.id);
     await Promise.all([gameDiceA.open(), gameDiceB.open()]);
-    gameDiceA.send({ type: 'join', room: gameRoom.id, token: gameWelcomeA.token });
-    gameDiceB.send({ type: 'join', room: gameRoom.id, token: gameWelcomeB.token });
+    gameDiceA.send({ type: 'join', boardLayoutVersion: 1, room: gameRoom.id, token: gameWelcomeA.token });
+    gameDiceB.send({ type: 'join', boardLayoutVersion: 1, room: gameRoom.id, token: gameWelcomeB.token });
     const [diceWelcomeA, diceWelcomeB] = await Promise.all([gameDiceA.waitForWelcome(), gameDiceB.waitForWelcome()]);
     assert.equal(diceWelcomeA.playerId, gameWelcomeA.playerId);
     assert.equal(diceWelcomeB.playerId, gameWelcomeB.playerId);
@@ -395,7 +395,7 @@ async function verifyRoomAdmission(endpoint: string, pageUrl: URL) {
       gameDiceA.waitForStatePhase('placement', beforeConfirmA), gameDiceB.waitForStatePhase('placement', beforeConfirmB),
     ]);
     assert.deepEqual(placementA.state, placementB.state);
-    const target = firstLegalPlacement(diceWelcomeA.state.boardSeed, diceResults);
+    const target = firstLegalPlacement(diceWelcomeA.state.boardSeed, diceResults, diceWelcomeA.state.boardLayout);
     const beforeStale = activeDice.messages.length;
     activeDice.send({
       type: 'place', rollId: confirmedRollId, dieId: target.dieId, row: target.row,
