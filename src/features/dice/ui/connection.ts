@@ -3,6 +3,7 @@ import type { ClientMessage, Frame, GameState, Impact, MatchPlayerSetup, MatchSe
 import { confirmedPlacement } from '../model/placement-feedback';
 import type { PlacementFeedback } from '../model/placement-feedback';
 import { SettlementEventQueue } from '../model/settlement-event-queue';
+import { standardTurnKey } from '../model/main-area';
 import { acceptsGameState } from '../model/state-sync';
 
 interface Sample { frame: Frame; arrived: number }
@@ -82,6 +83,7 @@ export class DiceConnection {
   private listeners = new Set<() => void>();
   private impactListeners = new Set<(hits: readonly Impact[]) => void>();
   private settlementQueue = new SettlementEventQueue();
+  private initialRoll: { key: string; canRetry: boolean; retryReady: boolean } | null = null;
   private settlementSnapshots = new Map<string, SettlementSnapshot>();
   private readonly key: string;
 
@@ -164,6 +166,8 @@ export class DiceConnection {
         try { sessionStorage.setItem(this.key, message.token); }
         catch { this.update({ problem: 'このタブを開いたまま再接続できます。' }); }
         if (message.roll) this.frames.push(message.roll.latest);
+        if (this.initialRoll?.key === standardTurnKey(message.state) && this.initialRoll.canRetry
+          && message.state.phase === 'ready') this.initialRoll.retryReady = true;
         this.settlementQueue.clearPending();
         this.settlementSnapshots.clear();
         this.update({
@@ -223,6 +227,11 @@ export class DiceConnection {
           try { sessionStorage.removeItem(this.key); }
           catch { this.update({ problem: 'このタブの接続を再開します。' }); }
         }
+        if (this.current.pending && this.initialRoll?.key === standardTurnKey(this.current.game)
+          && this.current.game?.phase === 'ready') {
+          this.initialRoll.canRetry = false;
+          this.initialRoll.retryReady = false;
+        }
         this.update({ pending: false, returningToLobby: false, problem: message.message });
     }
   }
@@ -234,9 +243,23 @@ export class DiceConnection {
   }
 
   roll(kind: 'roll' | 'reroll') {
-    if (this.current.pending || this.current.status !== 'online') return;
+    if (this.current.pending || this.current.status !== 'online') return false;
     const requestId = globalThis.crypto?.randomUUID?.() ?? `request-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    if (this.send({ type: kind, requestId, turnSequence: this.current.game?.turnSequence })) this.update({ pending: true, problem: '' });
+    if (!this.send({ type: kind, requestId, turnSequence: this.current.game?.turnSequence })) return false;
+    this.update({ pending: true, problem: '' });
+    return true;
+  }
+
+  rollInitialTurn(key: string) {
+    const { game, match, playerId } = this.current;
+    if (!match || match.result || game?.phase !== 'ready' || game.turnId !== playerId
+      || standardTurnKey(game) !== key || this.current.tray || this.current.settlements.length) return false;
+
+    const attempted = this.initialRoll?.key === key ? this.initialRoll : null;
+    if (attempted && !attempted.retryReady) return false;
+    if (!this.roll('roll')) return false;
+    this.initialRoll = { key, canRetry: !attempted, retryReady: false };
+    return true;
   }
 
   confirm(rollId: string) {
