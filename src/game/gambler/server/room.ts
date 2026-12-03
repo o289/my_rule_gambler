@@ -60,7 +60,7 @@ interface RollCheckpoint {
   readonly rollView: RollView | null;
 }
 
-type LobbyCommand = Extract<import('../contracts/casino-entry').ClientMessage, { type: 'ready' | 'set-rules' | 'clock' }>;
+type LobbyCommand = Extract<import('../contracts/casino-entry').ClientMessage, { type: 'ready' | 'set-rules' | 'select-game' | 'clock' }>;
 type DiceCommand = Exclude<DiceClientMessage, { type: 'join' }>;
 
 const ROUND_TRANSITION_DELAY_MS = 720;
@@ -87,6 +87,7 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
   private totalDice = 30;
   private rules: GameRules = { ...DEFAULT_GAME_RULES };
   private rulesRevision = 0;
+  private selectedGame: LobbyState['selectedGame'];
   private pendingRound: PendingRound | null = null;
   private roundTimer: TimerHandle | null = null;
   private completedRows: string[] = [];
@@ -105,6 +106,10 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
       newParticipantDetails: () => ({ viewedRoll: null, seenRequests: new Set() }),
     });
     if (this.mode === 'preview') this.initializeGame();
+  }
+
+  requireGameSelection() {
+    if (this.mode === 'standard' && this.empty && !this.game) this.selectedGame = null;
   }
 
   snapshot(): RoomSnapshot {
@@ -126,6 +131,7 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
       },
       rules: { ...this.rules },
       rulesRevision: this.rulesRevision,
+      selectedGame: this.selectedGame,
       game: stableGame ? { ...stableGame, board: [...stableGame.board].map(([key, placement]) => [key, { ...placement }]) } : null,
       boardSeed: this.boardSeed,
       boardLayout: this.boardLayout,
@@ -158,6 +164,7 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
     };
     room.rules = saved.rules ? { ...saved.rules } : { ...DEFAULT_GAME_RULES };
     room.rulesRevision = saved.rulesRevision ?? 0;
+    room.selectedGame = saved.selectedGame;
     room.game = saved.game ? { ...saved.game, board: new Map(saved.game.board) } : null;
     room.boardSeed = saved.boardSeed;
     room.boardLayout = saved.boardLayout;
@@ -188,7 +195,7 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
   }
 
   protected get canStartCountdown() {
-    return this.game?.phase !== 'finished' || !this.participants.some(participant => participant.peer?.protocol === 'dice');
+    return this.selectedGame !== null && (this.game?.phase !== 'finished' || !this.participants.some(participant => participant.peer?.protocol === 'dice'));
   }
 
   protected onParticipantsPruned() {
@@ -196,7 +203,8 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
   }
 
   private lobbyState(): LobbyState {
-    return createLobbyState(this.lobbyParticipants(), this.lobby, this.runtime.now(), this.rules, this.rulesRevision);
+    const state = createLobbyState(this.lobbyParticipants(), this.lobby, this.runtime.now(), this.rules, this.rulesRevision);
+    return this.selectedGame === undefined ? state : { ...state, selectedGame: this.selectedGame };
   }
 
   private dicePlayers(): DiceGamePlayer[] {
@@ -448,6 +456,16 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
       peer.send({ type: 'clock', sentAt: message.sentAt, serverNow: this.runtime.now() });
       return;
     }
+    if (message.type === 'select-game') {
+      if (this.selectedGame !== null || this.started || this.lobby.startAt !== null
+        || this.lobbyState().hostId !== playerId || message.game !== Room.gameId) {
+        peer.send({ type: 'error', code: 'GAME_SELECTION', message: 'ホストは選択画面から利用できるゲームを選んでください。' });
+        return;
+      }
+      this.selectedGame = Room.gameId;
+      this.publish();
+      return;
+    }
     if (message.type === 'set-rules') {
       const hostId = this.lobbyState().hostId;
       if (this.started || this.lobby.startAt !== null || playerId !== hostId
@@ -461,6 +479,10 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
       this.participants = this.participants.map(item => ({ ...item, ready: false }));
       this.cancelCountdown();
       this.publish();
+      return;
+    }
+    if (message.ready && this.selectedGame === null) {
+      peer.send({ type: 'error', code: 'GAME_SELECTION', message: 'ゲームを選択してから準備してください。' });
       return;
     }
     if (message.ready && (message.rulesRevision ?? 0) !== this.rulesRevision) {

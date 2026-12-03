@@ -1,0 +1,132 @@
+.game-floor {
+  min-height: 100dvh;
+  padding: clamp(1rem, 3vw, 2.5rem) clamp(.8rem, 4vw, 3rem);
+  color: #f6e6c7;
+  background: radial-gradient(ellipse at 50% 12%, #243629, #100e0b 68%);
+}
+
+.game-floor-header {
+  position: relative;
+  max-width: 66rem;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.game-floor-header h1 {
+  margin: 0 0 .55rem;
+  color: #f0d197;
+  font-size: clamp(1.4rem, 4vw, 2.6rem);
+}
+
+.game-floor-exit {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.game-floor-room .vip-room {
+  margin: 0 auto;
+}
+
+.game-floor-status {
+  text-align: center;
+  color: #e6ceab;
+  min-height: 1.5em;
+  margin: .65rem auto 1rem;
+}
+
+.game-floor-map {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  width: min(100%, 66rem, 86dvh);
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid #b99351;
+  border-radius: .6rem;
+  box-shadow: 0 0 0 .3rem #8e693333, 0 1rem 3rem #0009;
+  background: #14231b;
+}
+
+.game-floor-map img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.game-floor-marker, .game-floor-card {
+  color: #f5dfb2;
+  background: #171c16;
+  border: 1px solid #ae8951;
+  border-radius: .45rem;
+  padding: .45rem .65rem;
+  font: inherit;
+  font-weight: 700;
+}
+
+.game-floor-marker {
+  position: absolute;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  min-width: 4rem;
+  font-size: clamp(.58rem, 2.2vw, .86rem);
+  box-shadow: 0 .3rem .8rem #000b;
+}
+
+.game-floor-marker[data-table="dice"] { top: 62%; left: 50%; }
+.game-floor-marker[data-table="roulette"] { top: 33%; left: 27%; }
+.game-floor-marker[data-table="card-table"] { top: 33%; left: 73%; }
+
+.game-floor-marker span, .game-floor-card span {
+  font-size: 1.45em;
+  color: #efcd83;
+}
+
+.game-floor-marker small, .game-floor-card small {
+  display: block;
+  font-size: .82em;
+  font-weight: 400;
+  color: #dac7a3;
+}
+
+.game-floor-list {
+  width: min(100%, 66rem, 86dvh);
+  margin: 1.2rem auto 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(.35rem, 2vw, .9rem);
+}
+
+.game-floor-card {
+  width: 100%;
+  height: 100%;
+  min-height: 4.4rem;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font-size: clamp(.68rem, 2.65vw, 1rem);
+}
+
+button.game-floor-marker:not(:disabled), button.game-floor-card:not(:disabled) {
+  cursor: pointer;
+  border-color: #efc87a;
+  background: #244335;
+}
+
+button.game-floor-marker:not(:disabled):hover, button.game-floor-card:not(:disabled):hover {
+  background: #345941;
+}
+
+.game-floor :is(button, a):focus-visible {
+  outline: 3px solid #f6d996;
+  outline-offset: 3px;
+}
+
+@media (max-width: 400px) {
+  .game-floor-marker { min-width: 3.3rem; padding: .25rem; }
+  .game-floor-exit { padding-inline: .35rem; }
+}

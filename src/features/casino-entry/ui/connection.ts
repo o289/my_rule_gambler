@@ -19,6 +19,7 @@ export interface CasinoRoomTransport {
   create(): Promise<Admission>;
   join(roomId: string): Promise<Admission>;
   restore(roomId?: string): Promise<Admission> | undefined;
+  selectGame(game: string): void;
   setReady(ready: boolean): void;
   setRules(rules: GameRules, rulesRevision?: number): void;
   exit(): void;
@@ -64,7 +65,7 @@ export class CasinoConnection implements CasinoRoomTransport {
   }
 
   create(): Promise<Admission> {
-    return this.admit({ type: 'create' });
+    return this.admit({ type: 'create', gameSelection: true });
   }
 
   join(input: string): Promise<Admission> {
@@ -114,7 +115,7 @@ export class CasinoConnection implements CasinoRoomTransport {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json' },
-        body: '{}',
+        body: JSON.stringify({ gameSelection: true }),
         signal: pending.abort.signal,
       });
       let payload: unknown;
@@ -192,6 +193,13 @@ export class CasinoConnection implements CasinoRoomTransport {
     const socket = this.socket;
     this.socket = null;
     socket?.close();
+  }
+
+  selectGame(game: string) {
+    const lobby = this.current.lobby;
+    if (this.current.status === 'online' && lobby?.selectedGame === null && lobby.hostId === this.current.playerId) {
+      this.send({ type: 'select-game', game });
+    }
   }
 
   setReady(ready: boolean) {

@@ -46,12 +46,13 @@ const INPUT_ERROR = { type: 'error', code: 'INPUT', message: '操作の形式を
 interface AcceptableWebSocket extends WebSocket { accept(): void }
 declare const WebSocketPair: new () => { 0: WebSocket; 1: AcceptableWebSocket };
 
-function roomInfo(value: unknown): CasinoRoomInfo | null {
+function roomInfo(value: unknown): (CasinoRoomInfo & { gameSelection?: true }) | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
   if (typeof record.id !== 'string' || !ROOM_ID.test(record.id)
     || typeof record.name !== 'string' || parseRoomName(record.name) !== record.name) return null;
-  return { id: record.id, name: record.name };
+  if (record.gameSelection !== undefined && record.gameSelection !== true) return null;
+  return { id: record.id, name: record.name, ...(record.gameSelection ? { gameSelection: true } : {}) };
 }
 
 function json(value: unknown, status = 200) {
@@ -103,9 +104,10 @@ export class GameRoomObject {
       this.roomInfo = saved;
       const persisted = await state.storage.get<unknown>('room-state');
       if (persisted === undefined) {
-        this.room = new serverRoom(saved, this.runtime, { mode: 'standard' });
+        this.room = new serverRoom({ id: saved.id, name: saved.name }, this.runtime, { mode: 'standard' });
+        if (saved.gameSelection) this.room.requireGameSelection();
       } else {
-        this.room = serverRoom.restore(saved, this.runtime, persisted) ?? null;
+        this.room = serverRoom.restore({ id: saved.id, name: saved.name }, this.runtime, persisted) ?? null;
         if (!this.room) this.persistenceBlocked = true;
         else {
           this.persistedSnapshot = JSON.stringify(persisted);
@@ -299,15 +301,19 @@ export class GameRoomObject {
       const saved = roomInfo(await this.state.storage.get<unknown>('room'));
       if (saved) {
         this.roomInfo = saved;
-        this.room ??= new serverRoom(saved, this.runtime, { mode: 'standard' });
+        if (!this.room) {
+          this.room = new serverRoom({ id: saved.id, name: saved.name }, this.runtime, { mode: 'standard' });
+          if (saved.gameSelection) this.room.requireGameSelection();
+        }
         return;
       }
       await this.state.storage.put('room', info);
       this.roomInfo = info;
-      this.room = new serverRoom(info, this.runtime, { mode: 'standard' });
+      this.room = new serverRoom({ id: info.id, name: info.name }, this.runtime, { mode: 'standard' });
+      if (info.gameSelection) this.room.requireGameSelection();
       created = true;
     });
-    return created ? json(info, 201) : json({ error: 'Room ID collision' }, 409);
+    return created ? json({ id: info.id, name: info.name }, 201) : json({ error: 'Room ID collision' }, 409);
   }
 
   private createLobbyPeer(socket: WebSocket): LobbyPeer {
@@ -397,7 +403,7 @@ export class GameRoomObject {
       room.exitLobby(context.id, context.peer);
       context.id = '';
       this.closeAfterCommit.set(context.socket, { code: 1000, reason: 'left room' });
-    } else if (message.type === 'clock' || message.type === 'ready' || message.type === 'set-rules') {
+    } else if (message.type === 'clock' || message.type === 'ready' || message.type === 'set-rules' || message.type === 'select-game') {
       room.commandLobby(context.id, context.peer, message);
     }
   }
