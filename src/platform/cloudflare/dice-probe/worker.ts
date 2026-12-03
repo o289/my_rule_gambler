@@ -1,6 +1,6 @@
 import { CAPTURE_HZ } from '../../../features/dice/model/geometry';
 import { PhysicsRoll } from '../../../features/dice/server/physics';
-import { advanceRoll } from '../../server/core/dice/roll-engine';
+import { advanceRoll } from '../../../game-core/physics/roll-engine';
 import type { DiceResult, RollKind } from '../../../shared/contracts/dice';
 import { parseRoomName } from '../../../shared/contracts/casino-entry';
 import { GameRoomObject as GameRoomImplementation } from '../game-room';

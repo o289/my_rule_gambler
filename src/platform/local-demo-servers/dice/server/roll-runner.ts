@@ -1,7 +1,7 @@
 import { CAPTURE_HZ } from '../../../../features/dice/model/geometry';
 import type { Frame, Metrics } from '../../../../shared/contracts/dice';
 import { PhysicsRoll } from '../../../../features/dice/server/physics';
-import { advanceRoll } from '../../../server/core/dice/roll-engine';
+import { advanceRoll } from '../../../../game-core/physics/roll-engine';
 
 interface RollEvents {
   frame(frame: Frame): boolean;

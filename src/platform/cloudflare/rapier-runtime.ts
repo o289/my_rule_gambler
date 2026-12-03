@@ -3,7 +3,7 @@ import RAPIER from '@dimforge/rapier3d';
 import rapierWasm from '@dimforge/rapier3d/rapier_wasm3d_bg.wasm';
 // @ts-expect-error The generated glue subpath has no package declaration.
 import * as rapierGlue from '@dimforge/rapier3d/rapier_wasm3d_bg.js';
-import type { PhysicsRuntime } from '../../features/dice/server/physics';
+import type { PhysicsRuntime } from '../../game-core/physics/dice-roll';
 
 const rapierApi = RAPIER as unknown as PhysicsRuntime;
 const glue = rapierGlue as unknown as { __wbg_set_wasm(exports: WebAssembly.Exports): void };
