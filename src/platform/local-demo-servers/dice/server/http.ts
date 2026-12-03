@@ -1,12 +1,13 @@
+import { serverRoom } from '../../../server/games';
 import { once } from 'node:events';
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
-import { readClientMessage } from '../../../../shared/contracts/dice';
-import type { ClientMessage, ServerMessage } from '../../../../shared/contracts/dice';
+import { readClientMessage } from '../../../../game/gambler/contracts/dice';
+import type { ClientMessage, ServerMessage } from '../../../../game/gambler/contracts/dice';
 import { initPhysics } from './rapier-runtime';
-import { startWebSocketTransport } from '../../../server/websocket';
-import { NORMAL_ROOM_ID, RoomRegistry } from '../../../server/core/room-registry';
-import type { DicePeer } from '../../../server/core/room';
+import { startWebSocketTransport } from '../../../../core/websocket';
+import { NORMAL_ROOM_ID, RoomRegistry } from '../../../../game/gambler/server/room-registry';
+import type { DicePeer } from '../../../../game/gambler/server/room';
 import { createNodeRoomRuntime } from './room-runtime';
 
 export interface HttpOptions { port: number; allowDev: boolean; registry?: RoomRegistry; countdownMs?: number }
@@ -14,7 +15,7 @@ export interface HttpOptions { port: number; allowDev: boolean; registry?: RoomR
 export async function startDiceServer(options: HttpOptions) {
   await initPhysics();
   const ownsRegistry = !options.registry;
-  const registry = options.registry ?? new RoomRegistry(createNodeRoomRuntime({ allowPreviewDev: options.allowDev }), options.countdownMs);
+  const registry = options.registry ?? new RoomRegistry(createNodeRoomRuntime({ allowPreviewDev: options.allowDev }), options.countdownMs, serverRoom);
   const app = new Hono();
   app.get('/health', context => context.json({ ready: true }));
 
@@ -30,12 +31,17 @@ export async function startDiceServer(options: HttpOptions) {
         registry.prune(Date.now());
       },
       createSession(peer, controls) {
-        let room: import('../../../server/core/room').Room | null = null;
+        let room: import('../../../../game/gambler/server/room').Room | null = null;
         let id: string | null = null;
         let roomPeer: DicePeer | null = null;
         return {
           onMessage(message) {
             if (message.type === 'join' && !room) {
+              if (message.game !== undefined && message.game !== serverRoom.gameId) {
+                peer.send({ type: 'error', code: 'GAME', message: 'このルームで選択されたゲームと一致しません。' });
+                peer.close(1008, 'game mismatch');
+                return;
+              }
               const existing = NORMAL_ROOM_ID.test(message.room)
                 ? registry.get(message.room)
                 : registry.getPreview(message.room) ?? (!message.token ? registry.createPreview(message.room) : null);

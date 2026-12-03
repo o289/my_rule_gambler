@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Children, isValidElement } from 'react';
 import type { ReactElement, ReactNode } from 'react';
-import { FinalResults } from '../../features/dice/ui/final-results';
+import { FinalResults } from '../../game/gambler/dice/ui/final-results';
 
 function resultButtons(onReturn: (ready: boolean) => void, connected = true, pending = false) {
   const view = FinalResults({

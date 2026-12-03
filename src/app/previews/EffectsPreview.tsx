@@ -1,7 +1,7 @@
-import EffectsScreen from '../../features/effects/ui/main';
-import { createEffectsRuntime } from '../../features/effects/application/effects-api';
-import { SoundManager } from '../../features/effects/ui/sound';
-import { preloadDice } from '../../features/dice/ui/face-canvases';
+import EffectsScreen from '../../game/gambler/effects/ui/main';
+import { createEffectsRuntime } from '../../game/gambler/effects/application/effects-api';
+import { SoundManager } from '../../game/gambler/effects/ui/sound';
+import { preloadDice } from '../../game/gambler/dice/ui/face-canvases';
 import { EFFECT_PREVIEW_SCENARIO } from '../../dev/preview-data/effect-turn';
 
 const audio = new SoundManager();

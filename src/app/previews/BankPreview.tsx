@@ -1,7 +1,7 @@
-import BankScreen from '../../features/bank/ui/main';
-import { BankPlayer } from '../../features/bank/application/bank-player';
-import { createBankActions } from '../../features/bank/application/bank-api';
-import { BankAudio } from '../../features/bank/ui/bank-audio';
+import BankScreen from '../../game/gambler/bank/ui/main';
+import { BankPlayer } from '../../game/gambler/bank/application/bank-player';
+import { createBankActions } from '../../game/gambler/bank/application/bank-api';
+import { BankAudio } from '../../game/gambler/bank/ui/bank-audio';
 import { DEMO_PLAYER, DEMO_RESERVE, DEMO_WALLET } from '../../dev/preview-data/bank-demo';
 
 const audio = new BankAudio();

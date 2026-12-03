@@ -4,8 +4,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
 import { startCasinoServer } from '../../platform/local-demo-servers/casino-entry/server/http';
-import { COUNTDOWN_MS, MAX_PLAYERS, parseJson, readServerMessage } from '../../shared/contracts/casino-entry';
-import type { ClientMessage, ServerMessage } from '../../shared/contracts/casino-entry';
+import { COUNTDOWN_MS, MAX_PLAYERS, parseJson, readServerMessage } from '../../game/gambler/contracts/casino-entry';
+import type { ClientMessage, ServerMessage } from '../../game/gambler/contracts/casino-entry';
 
 class Client {
   readonly socket: WebSocket;

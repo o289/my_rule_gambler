@@ -1,8 +1,8 @@
-import { CAPTURE_HZ } from '../../../features/dice/model/geometry';
-import { PhysicsRoll } from '../../../features/dice/server/physics';
+import { CAPTURE_HZ } from '../../../game/gambler/dice/model/geometry';
+import { PhysicsRoll } from '../../../game/gambler/dice/server/physics';
 import { advanceRoll } from '../../../game-core/physics/roll-engine';
-import type { DiceResult, RollKind } from '../../../shared/contracts/dice';
-import { parseRoomName } from '../../../shared/contracts/casino-entry';
+import type { DiceResult, RollKind } from '../../../game/gambler/contracts/dice';
+import { parseRoomName } from '../../../game/gambler/contracts/casino-entry';
 import { GameRoomObject as GameRoomImplementation } from '../game-room';
 import { initializeCloudflareRapier } from '../rapier-runtime';
 import type { RoomObjectState } from '../game-room';

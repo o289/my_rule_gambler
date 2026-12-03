@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { BoardDefinition } from '../../features/board/model/board-model';
-import type { DiceResult } from '../../shared/contracts/dice';
+import type { BoardDefinition } from '../../game/gambler/board/model/board-model';
+import type { DiceResult } from '../../game/gambler/contracts/dice';
 import {
   beginRoll,
   canReroll,
@@ -15,7 +15,7 @@ import {
   placeDie,
   rollRequestStatus,
   setFirstTurn,
-} from '../../platform/server/core/dice-game';
+} from '../../game/gambler/server/dice-game';
 import { advanceRoll } from '../../game-core/physics/roll-engine';
 import {
   cancelLobbyCountdown,
@@ -23,8 +23,8 @@ import {
   resolveLobbyCountdown,
   scheduleLobbyCountdown,
   updateLobbyReady,
-} from '../../platform/server/core/lobby';
-import { availableSeatSlot, reconnectGraceExpired, roomGraceExpired } from '../../platform/server/core/participant-lifecycle';
+} from '../../game-core/room/lobby';
+import { availableSeatSlot, reconnectGraceExpired, roomGraceExpired } from '../../game-core/room/participant-lifecycle';
 
 test('対象のカウントダウンを識別して開始時刻まで待ち、対象の席を一度だけ確定する', () => {
   const players = [

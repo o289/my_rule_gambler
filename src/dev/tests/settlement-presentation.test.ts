@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { BoardDefinition } from '../../features/board/model/board-model';
-import { cellKey } from '../../features/board/model/board-model';
-import { dicePresentationMode, oneCellComebackHint, settlementFollowups, settlementRankChange, settlementStages } from '../../features/dice/model/settlement-presentation';
-import { settlementCoinMoves, settlementPlaybackCoins } from '../../features/bank/model/settlement-coins';
-import { bankBalance, selectExchange, transferCoins } from '../../features/bank/model/bank-model';
-import { settlementEffects } from '../../features/effects/model/effect-model';
-import { SettlementEventQueue } from '../../features/dice/model/settlement-event-queue';
-import { acceptsGameState } from '../../features/dice/model/state-sync';
-import { rollPresentationAction } from '../../features/dice/model/roll-presentation';
-import type { GameState, MatchSettlementEvent } from '../../shared/contracts/dice';
+import type { BoardDefinition } from '../../game/gambler/board/model/board-model';
+import { cellKey } from '../../game/gambler/board/model/board-model';
+import { dicePresentationMode, oneCellComebackHint, settlementFollowups, settlementRankChange, settlementStages } from '../../game/gambler/dice/model/settlement-presentation';
+import { settlementCoinMoves, settlementPlaybackCoins } from '../../game/gambler/bank/model/settlement-coins';
+import { bankBalance, selectExchange, transferCoins } from '../../game/gambler/bank/model/bank-model';
+import { settlementEffects } from '../../game/gambler/effects/model/effect-model';
+import { SettlementEventQueue } from '../../game/gambler/dice/model/settlement-event-queue';
+import { acceptsGameState } from '../../game/gambler/dice/model/state-sync';
+import { rollPresentationAction } from '../../game/gambler/dice/model/roll-presentation';
+import type { GameState, MatchSettlementEvent } from '../../game/gambler/contracts/dice';
 
 const board: BoardDefinition = {
   columns: [{ id: 'first', gem: 'ruby' }, { id: 'goal', gem: 'sapphire' }],

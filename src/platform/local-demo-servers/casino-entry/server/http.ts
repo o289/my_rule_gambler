@@ -1,19 +1,20 @@
+import { serverRoom } from '../../../server/games';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
-import { readClientMessage } from '../../../../shared/contracts/casino-entry';
-import type { ClientMessage, ServerMessage } from '../../../../shared/contracts/casino-entry';
-import { startWebSocketTransport } from '../../../server/websocket';
-import { RoomRegistry } from '../../../server/core/room-registry';
-import type { RoomPeer } from '../../../server/core/room';
+import { readClientMessage } from '../../../../game/gambler/contracts/casino-entry';
+import type { ClientMessage, ServerMessage } from '../../../../game/gambler/contracts/casino-entry';
+import { startWebSocketTransport } from '../../../../core/websocket';
+import { RoomRegistry } from '../../../../game/gambler/server/room-registry';
+import type { RoomPeer } from '../../../../game/gambler/server/room';
 import { createNodeRoomRuntime } from '../../dice/server/room-runtime';
 
 export interface HttpOptions { port: number; registry?: RoomRegistry; countdownMs?: number }
 
 export async function startCasinoServer(options: HttpOptions) {
   const ownsRegistry = !options.registry;
-  const registry = options.registry ?? new RoomRegistry(createNodeRoomRuntime({ allowPreviewDev: false }), options.countdownMs);
+  const registry = options.registry ?? new RoomRegistry(createNodeRoomRuntime({ allowPreviewDev: false }), options.countdownMs, serverRoom);
   const app = new Hono();
   app.get('/health', context => context.json({ ready: true }));
 
@@ -29,7 +30,7 @@ export async function startCasinoServer(options: HttpOptions) {
         registry.prune(Date.now());
       },
       createSession(peer, controls) {
-        let room: import('../../../server/core/room').Room | null = null;
+        let room: import('../../../../game/gambler/server/room').Room | null = null;
         let id: string | null = null;
         const roomPeer: RoomPeer = { protocol: 'lobby', send: message => peer.send(message), close: (code, reason) => peer.close(code, reason) };
         return {

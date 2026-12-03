@@ -3,8 +3,8 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
 import { startCasinoServer } from '../../platform/local-demo-servers/casino-entry/server/http';
-import { parseJson, readServerMessage } from '../../shared/contracts/casino-entry';
-import type { ServerMessage } from '../../shared/contracts/casino-entry';
+import { parseJson, readServerMessage } from '../../game/gambler/contracts/casino-entry';
+import type { ServerMessage } from '../../game/gambler/contracts/casino-entry';
 
 function deniedUpgrade(url: string, origin: string) {
   const socket = new WebSocket(url, { headers: { origin } });

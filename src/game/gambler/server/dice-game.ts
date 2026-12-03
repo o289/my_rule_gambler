@@ -1,9 +1,9 @@
 import { advanceTurn as advanceTurnState, nextTurn } from '../../../game-core/room/turn';
 export { setFirstTurn } from '../../../game-core/room/turn';
-import { cellKey, nextOpenCell, requiredGemAt } from '../../../features/board/model/board-model';
-import type { BoardDefinition } from '../../../features/board/model/board-model';
-import { DEFAULT_CONFIG } from '../../../shared/contracts/dice';
-import type { DiceResult, GameState, Placement, RollConfig } from '../../../shared/contracts/dice';
+import { cellKey, nextOpenCell, requiredGemAt } from '../board/model/board-model';
+import type { BoardDefinition } from '../board/model/board-model';
+import { DEFAULT_CONFIG } from '../contracts/dice';
+import type { DiceResult, GameState, Placement, RollConfig } from '../contracts/dice';
 
 export interface DiceGameState {
   turnId: string | null;

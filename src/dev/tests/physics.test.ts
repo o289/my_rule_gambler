@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Quaternion as Rotation, Vector3 } from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { DIE_BEVEL, DIE_SIZE, TRAY, upperFace } from '../../features/dice/model/geometry';
-import type { GemId, Quaternion } from '../../features/dice/model/geometry';
-import type { DiePose } from '../../shared/contracts/dice';
-import { PhysicsRoll } from '../../features/dice/server/physics';
+import { DIE_BEVEL, DIE_SIZE, TRAY, upperFace } from '../../game/gambler/dice/model/geometry';
+import type { GemId, Quaternion } from '../../game/gambler/dice/model/geometry';
+import type { DiePose } from '../../game/gambler/contracts/dice';
+import { PhysicsRoll } from '../../game/gambler/dice/server/physics';
 import { nudgeCocked } from '../../game-core/physics/dice-roll';
 import { initPhysics } from '../../platform/local-demo-servers/dice/server/rapier-runtime';
 

@@ -1,6 +1,6 @@
-import { cellKey, goalColumn } from '../../../features/board/model/board-model';
-import type { BoardDefinition } from '../../../features/board/model/board-model';
-import type { MatchResult, MatchWalletGroup } from '../../../shared/contracts/dice';
+import { cellKey, goalColumn } from '../board/model/board-model';
+import type { BoardDefinition } from '../board/model/board-model';
+import type { MatchResult, MatchWalletGroup } from '../contracts/dice';
 
 export interface ScorePlayer {
   readonly id: string;

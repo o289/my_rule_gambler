@@ -1,8 +1,8 @@
-import type { RoomRuntime } from '../server/core/ports';
-import type { RollSession, RollSessionCallbacks } from '../server/core/ports';
-import type { RollConfig, RollKind, Frame } from '../../shared/contracts/dice';
-import { CAPTURE_HZ } from '../../features/dice/model/geometry';
-import { PhysicsRoll } from '../../features/dice/server/physics';
+import type { RoomRuntime } from '../../game/gambler/server/ports';
+import type { RollSession, RollSessionCallbacks } from '../../game/gambler/server/ports';
+import type { RollConfig, RollKind, Frame } from '../../game/gambler/contracts/dice';
+import { CAPTURE_HZ } from '../../game/gambler/dice/model/geometry';
+import { PhysicsRoll } from '../../game/gambler/dice/server/physics';
 import type { PhysicsRuntime } from '../../game-core/physics/dice-roll';
 import { advanceRoll } from '../../game-core/physics/roll-engine';
 

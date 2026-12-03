@@ -1,13 +1,14 @@
-import { COUNTDOWN_MS, MAX_PLAYERS, MIN_PLAYERS } from '../../../shared/contracts/casino-entry';
-import type { CasinoRoomInfo, LobbyState, Seat, ServerMessage as LobbyMessage } from '../../../shared/contracts/casino-entry';
-import { DEFAULT_GAME_RULES, dicePerPlayer, totalStartingDice } from '../../../shared/contracts/game-rules';
-import type { GameRules } from '../../../shared/contracts/game-rules';
-import type { ClientMessage as DiceClientMessage, DiceResult, Frame, GameState, MatchPlayerSetup, MatchSetup, MatchSettlementEvent, RollKind, RollView, ServerMessage as DiceMessage } from '../../../shared/contracts/dice';
-import type { RandomGoalLayout } from '../../../features/board/model/goal-layout';
-import { createGoalBoard } from '../../../features/board/model/goal-layout';
-import { cellKey, goalColumn } from '../../../features/board/model/board-model';
-import type { BoardDefinition } from '../../../features/board/model/board-model';
-import { rankPlayers } from '../../../features/players/model/player-data';
+import { GAMBLER_GAME_ID } from '../game-id';
+import { COUNTDOWN_MS, MAX_PLAYERS, MIN_PLAYERS } from '../contracts/casino-entry';
+import type { CasinoRoomInfo, LobbyState, Seat, ServerMessage as LobbyMessage } from '../contracts/casino-entry';
+import { DEFAULT_GAME_RULES, dicePerPlayer, totalStartingDice } from '../contracts/game-rules';
+import type { GameRules } from '../contracts/game-rules';
+import type { ClientMessage as DiceClientMessage, DiceResult, Frame, GameState, MatchPlayerSetup, MatchSetup, MatchSettlementEvent, RollKind, RollView, ServerMessage as DiceMessage } from '../contracts/dice';
+import type { RandomGoalLayout } from '../board/model/goal-layout';
+import { createGoalBoard } from '../board/model/goal-layout';
+import { cellKey, goalColumn } from '../board/model/board-model';
+import type { BoardDefinition } from '../board/model/board-model';
+import { rankPlayers } from '../players/model/player-data';
 import {
   beginRoll,
   canConfigure,
@@ -59,7 +60,7 @@ interface RollCheckpoint {
   readonly rollView: RollView | null;
 }
 
-type LobbyCommand = Extract<import('../../../shared/contracts/casino-entry').ClientMessage, { type: 'ready' | 'set-rules' | 'clock' }>;
+type LobbyCommand = Extract<import('../contracts/casino-entry').ClientMessage, { type: 'ready' | 'set-rules' | 'clock' }>;
 type DiceCommand = Exclude<DiceClientMessage, { type: 'join' }>;
 
 const ROUND_TRANSITION_DELAY_MS = 720;
@@ -72,6 +73,8 @@ interface ParticipantDetails {
 }
 
 export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDetails, RoomRuntime> {
+  static readonly gameId = GAMBLER_GAME_ID;
+
   private game: DiceGameState | null = null;
   private boardSeed: number | null = null;
   private boardLayout?: RandomGoalLayout;
@@ -393,7 +396,11 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
     return participant.id;
   }
 
-  connectDice(peer: DicePeer, options: { token?: string; dev?: boolean; boardLayoutVersion?: 1 }) {
+  connectDice(peer: DicePeer, options: { token?: string; game?: string; dev?: boolean; boardLayoutVersion?: 1 }) {
+    if (options.game !== undefined && options.game !== Room.gameId) {
+      this.sendDiceError(peer, 'GAME', 'このルームで選択されたゲームと一致しません。');
+      return null;
+    }
     if (this.mode === 'standard') {
       if (!this.game || (!this.started && this.game.phase !== 'finished')) {
         peer.send({ type: 'error', code: 'NOT_STARTED', message: '対戦はまだ始まっていません。' });
@@ -727,7 +734,7 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
     return sent;
   }
 
-  private broadcastMetrics(metrics: import('../../../shared/contracts/dice').Metrics) {
+  private broadcastMetrics(metrics: import('../contracts/dice').Metrics) {
     for (const participant of this.participants) {
       if (participant.dev && participant.peer?.protocol === 'dice') participant.peer.send({ type: 'metrics', metrics }, true);
     }

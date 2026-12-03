@@ -1,4 +1,4 @@
-import type { PlayerSeed } from '../../features/players/model/player-data';
+import type { PlayerSeed } from '../../game/gambler/players/model/player-data';
 
 export const DEMO_PLAYERS: readonly PlayerSeed[] = [
   { id: 'player-1', name: 'PLAYER 1', turnOrder: 1, remainingDice: 5, coins: [{ denomination: 50, count: 6 }, { denomination: 10, count: 2 }] },

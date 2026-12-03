@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
-import { RoomRegistry } from '../../platform/server/core/room-registry';
-import { Room, ROOM_SESSION_GRACE_MS } from '../../platform/server/core/room';
-import type { RoomRuntime } from '../../platform/server/core/ports';
-import type { LobbyPeer, DicePeer } from '../../platform/server/core/room';
-import type { ServerMessage as LobbyMessage } from '../../shared/contracts/casino-entry';
-import { parseJson, readServerMessage } from '../../shared/contracts/dice';
-import type { ServerMessage as DiceMessage } from '../../shared/contracts/dice';
-import type { Frame, DiceResult } from '../../shared/contracts/dice';
-import { createGoalBoard } from '../../features/board/model/goal-layout';
-import { cellKey, nextOpenCell, playableColumns, requiredGemAt } from '../../features/board/model/board-model';
-import { settlementStages } from '../../features/dice/model/settlement-presentation';
+import { RoomRegistry } from '../../game/gambler/server/room-registry';
+import { Room, ROOM_SESSION_GRACE_MS } from '../../game/gambler/server/room';
+import type { RoomRuntime } from '../../game/gambler/server/ports';
+import type { LobbyPeer, DicePeer } from '../../game/gambler/server/room';
+import type { ServerMessage as LobbyMessage } from '../../game/gambler/contracts/casino-entry';
+import { parseJson, readClientMessage, readServerMessage } from '../../game/gambler/contracts/dice';
+import type { ServerMessage as DiceMessage } from '../../game/gambler/contracts/dice';
+import type { Frame, DiceResult } from '../../game/gambler/contracts/dice';
+import { createGoalBoard } from '../../game/gambler/board/model/goal-layout';
+import { cellKey, nextOpenCell, playableColumns, requiredGemAt } from '../../game/gambler/board/model/board-model';
+import { settlementStages } from '../../game/gambler/dice/model/settlement-presentation';
 
 let serial = 0;
 let boardSeedCalls = 0;
@@ -61,6 +61,15 @@ test('待機室で確定した席を同じ部屋オブジェクトのダイス�
     assert.equal(lobby[0]!.state.phase, 'started');
     const frozen = lobby[0]!.state.startedPlayers;
     assert.deepEqual(frozen?.map(seat => seat.id), lobby.map(peer => peer.welcome.playerId));
+
+    const incorrectGame = new DiceGuest();
+    const mismatch = readClientMessage({ type: 'join', room: 'a1b2c3d4', game: 'different',
+      token: lobby[0]!.welcome.token, boardLayoutVersion: 1 });
+    assert.ok(mismatch?.type === 'join');
+    const beforeMismatch = room.snapshot();
+    assert.equal(room.connectDice(incorrectGame, mismatch), null);
+    assert.equal(incorrectGame.messages[0]?.type === 'error' && incorrectGame.messages[0].code, 'GAME');
+    assert.deepEqual(room.snapshot(), beforeMismatch);
 
     const oldClient = new DiceGuest();
     assert.equal(room.connectDice(oldClient, { token: lobby[0]!.welcome.token }), null);

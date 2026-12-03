@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   canPlaceGem, canSelect, cellKey, goalColumn, initialState, nextOpenCell, playableColumns, requiredGemAt, updateBoard,
-} from '../../features/board/model/board-model';
-import type { BoardDefinition } from '../../features/board/model/board-model';
-import { createGoalBoard } from '../../features/board/model/goal-layout';
+} from '../../game/gambler/board/model/board-model';
+import type { BoardDefinition } from '../../game/gambler/board/model/board-model';
+import { createGoalBoard } from '../../game/gambler/board/model/goal-layout';
 
 test('同じシードで、6種類の行の長さと段階的に上がる既定の得点を持つ同じ盤面を作る', () => {
   const layouts = new Set<string>();

@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { PhysicsRoll } from '../../../../features/dice/server/physics';
-import type { RoomRuntime } from '../../../server/core/ports';
+import { PhysicsRoll } from '../../../../game/gambler/dice/server/physics';
+import type { RoomRuntime } from '../../../../game/gambler/server/ports';
 import { requireRapier } from './rapier-runtime';
 import { RollRunner } from './roll-runner';
 
