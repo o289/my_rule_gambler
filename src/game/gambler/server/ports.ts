@@ -1,4 +1,4 @@
-import type { Frame, Metrics, RollConfig, RollKind, DiceResult } from '../../../shared/contracts/dice';
+import type { Frame, Metrics, RollConfig, RollKind, DiceResult } from '../contracts/dice';
 
 import type { RoomRuntime as CommonRoomRuntime } from '../../../game-core/room/ports';
 

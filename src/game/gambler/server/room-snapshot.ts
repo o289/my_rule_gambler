@@ -1,10 +1,10 @@
-import { isRandomGoalLayout } from '../../../features/board/model/goal-layout';
-import type { RandomGoalLayout } from '../../../features/board/model/goal-layout';
-import type { CasinoRoomInfo, Seat } from '../../../shared/contracts/casino-entry';
-import { dicePerPlayer, isGameRules, totalStartingDice } from '../../../shared/contracts/game-rules';
-import type { GameRules } from '../../../shared/contracts/game-rules';
-import { GEM_ORDER } from '../../../features/dice/model/geometry';
-import type { DiceResult, DiePose, Frame, MatchPlayerSetup, MatchResult, Placement, RollConfig, RollView } from '../../../shared/contracts/dice';
+import { isRandomGoalLayout } from '../board/model/goal-layout';
+import type { RandomGoalLayout } from '../board/model/goal-layout';
+import type { CasinoRoomInfo, Seat } from '../contracts/casino-entry';
+import { dicePerPlayer, isGameRules, totalStartingDice } from '../contracts/game-rules';
+import type { GameRules } from '../contracts/game-rules';
+import { GEM_ORDER } from '../dice/model/geometry';
+import type { DiceResult, DiePose, Frame, MatchPlayerSetup, MatchResult, Placement, RollConfig, RollView } from '../contracts/dice';
 import type { DiceGameState } from './dice-game';
 import type { LobbyCountdownState } from '../../../game-core/room/lobby';
 

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import BoardScreen from '../../features/board/ui/main';
-import { createGoalBoard } from '../../features/board/model/goal-layout';
-import { OFFICIAL_DICE_TOTAL } from '../../shared/contracts/game-rules';
+import BoardScreen from '../../game/gambler/board/ui/main';
+import { createGoalBoard } from '../../game/gambler/board/model/goal-layout';
+import { OFFICIAL_DICE_TOTAL } from '../../game/gambler/contracts/game-rules';
 
 const previewLayout = { version: 1, maxCells: OFFICIAL_DICE_TOTAL } as const;
 

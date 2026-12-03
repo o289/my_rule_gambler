@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { BoardDefinition } from '../../features/board/model/board-model';
-import { cellKey } from '../../features/board/model/board-model';
-import { rankPlayers } from '../../features/players/model/player-data';
-import { settleCompletedRows } from '../../platform/server/core/scoring';
-import type { ScoringState } from '../../platform/server/core/scoring';
+import type { BoardDefinition } from '../../game/gambler/board/model/board-model';
+import { cellKey } from '../../game/gambler/board/model/board-model';
+import { rankPlayers } from '../../game/gambler/players/model/player-data';
+import { settleCompletedRows } from '../../game/gambler/server/scoring';
+import type { ScoringState } from '../../game/gambler/server/scoring';
 
 const board: BoardDefinition = {
   columns: [{ id: 'ruby', gem: 'ruby' }, { id: 'sapphire', gem: 'sapphire' }],

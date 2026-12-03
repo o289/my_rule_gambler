@@ -1,6 +1,6 @@
 import { SAMPLE_BOARD } from './sample-board';
-import type { BoardDefinition, CellAddress } from '../../features/board/model/board-model';
-import type { EffectParams, EffectScenario } from '../../features/effects/model/effect-model';
+import type { BoardDefinition, CellAddress } from '../../game/gambler/board/model/board-model';
+import type { EffectParams, EffectScenario } from '../../game/gambler/effects/model/effect-model';
 
 export const LAST_CELL: CellAddress = { rowId: 'royal', columnId: 'amethyst' };
 export const COMEBACK_GEM = 'amethyst';

@@ -48,7 +48,7 @@ npm run dev
 
 ## 3Dダイスのデモ
 
-宝石ダイスは [`src/features/dice/ui/3d/`](./src/features/dice/ui/3d/) の Three.js 表示に一本化しています。ダイス、ボード、エフェクト、カジノエントリーで宝石画像とフレームを共有します。独立した2D表示・モーション・デモはなく、エフェクトの停止演出も同じ3Dダイス形状、面テクスチャ、停止タイミングを使います。
+宝石ダイスは [`src/game/gambler/dice/ui/3d/`](./src/game/gambler/dice/ui/3d/) の Three.js 表示に一本化しています。ダイス、ボード、エフェクト、カジノエントリーで宝石画像とフレームを共有します。独立した2D表示・モーション・デモはなく、エフェクトの停止演出も同じ3Dダイス形状、面テクスチャ、停止タイミングを使います。
 
 プレビューを2つ以上のタブで開くと、同じルーム名のプレイヤーとして参加できます。別の卓を開く場合は `?preview=dice&room=table-a` のようにルーム名を指定します。通常ルームID用の8桁16進数は予約されているため、プレビューでは `table-a` など別の名前を使ってください。最初に入ったプレイヤーが手番です。手番プレイヤーの **ROLL DICE** で各画面にトレイが開き、全ダイスが止まるまで **CONFIRM** は押せません。各参加者は自分の画面のトレイを閉じられ、手番プレイヤーの **CONFIRM** で共有盤面が配置段階に進みます。
 
@@ -58,15 +58,15 @@ npm run dev
 
 | 場所 | 役割 |
 | --- | --- |
-| `src/features/dice/model/geometry.ts` と `src/shared/contracts/dice.ts` | トレイ寸法、宝石の面、通信データの型と検証 |
-| `src/features/dice/server/physics.ts` | Rapier の剛体・衝突・停止判定 |
-| `src/platform/server/core/dice-game.ts`、`dice/roll-engine.ts` | ランタイム非依存の手番・配置ルールと固定ステップ進行 |
-| `src/platform/server/core/room.ts`、`room-registry.ts`、`dice-game.ts`、`lobby.ts` | 1ルームの参加者・待機室・対戦状態をまとめて保持し、共通レジストリで両入口から共有 |
+| `src/game/gambler/dice/model/geometry.ts` と `src/game/gambler/contracts/dice.ts` | トレイ寸法、宝石の面、通信データの型と検証 |
+| `src/game-core/physics/dice-roll.ts` | Rapier の剛体・衝突・停止判定 |
+| `src/game/gambler/server/dice-game.ts`、`src/game-core/physics/roll-engine.ts` | ランタイム非依存の手番・配置ルールと固定ステップ進行 |
+| `src/game/gambler/server/`、`src/game-core/room/` | 1ルームの参加者・待機室・対戦状態をまとめて保持し、共通レジストリで両入口から共有 |
 | `src/platform/local-demo-servers/dice/server/room-runtime.ts`、`roll-runner.ts` | Node依存のID・時計・物理ロール組み立て、4ms実行、フレーム配信 |
-| `src/platform/local-demo-servers/dice/server/http.ts`、`src/platform/server/websocket.ts` | Hono の HTTP health、Room 接続とNode共通 WebSocket 制御 |
-| `src/features/dice/ui/3d/tray-scene.tsx` | 固定俯瞰のThree.jsトレイ、カップ、ダイス描画、受信間の補間 |
-| `src/features/dice/ui/connection.ts` | 既存 WebSocket デモの接続、再接続、クライアント状態 |
-| `src/features/dice/ui/main.tsx`、`monitor.tsx` | React の操作画面、確定した宝石と開発計測値 |
+| `src/platform/local-demo-servers/dice/server/http.ts`、`src/core/websocket.ts` | Hono の HTTP health、Room 接続とNode共通 WebSocket 制御 |
+| `src/game/gambler/dice/ui/3d/tray-scene.tsx` | 固定俯瞰のThree.jsトレイ、カップ、ダイス描画、受信間の補間 |
+| `src/game/gambler/dice/ui/connection.ts` | 既存 WebSocket デモの接続、再接続、クライアント状態 |
+| `src/game/gambler/dice/ui/main.tsx`、`monitor.tsx` | React の操作画面、確定した宝石と開発計測値 |
 
 サーバーはRapierを120Hzまたは240Hzの固定刻みで進め、衝突時の跳ね返りや摩擦を計算します。ダイスの速度と回転が落ち着いたあと、最も上を向いた宝石面を結果として確定します。判別しにくい斜めの停止には最大2回の物理的な刺激を試し、制限に達した場合は最も上向きの面を一度だけ採用します。
 
@@ -86,7 +86,7 @@ npm run dev
 
 「新しい盤面」でゴールの並びを変え、「リセット」で今の盤面の初期状態に戻します。行のマスを選ぶと、宝石の取り除きや行の得点編集を試せます。
 
-ランダム盤面の生成は [`src/features/board/model/goal-layout.ts`](./src/features/board/model/goal-layout.ts) にあります。固定の演出用盤面は [`src/dev/preview-data/sample-board.ts`](./src/dev/preview-data/sample-board.ts) です。行の `goalColumnId` はゴールの列、各マスの `requiredGem` は指定宝石、`gem` は初期配置済みの宝石です。行のゴール指定が省略されている場合は、その行で最後に使えるマスがゴールになります。
+ランダム盤面の生成は [`src/game/gambler/board/model/goal-layout.ts`](./src/game/gambler/board/model/goal-layout.ts) にあります。固定の演出用盤面は [`src/dev/preview-data/sample-board.ts`](./src/dev/preview-data/sample-board.ts) です。行の `goalColumnId` はゴールの列、各マスの `requiredGem` は指定宝石、`gem` は初期配置済みの宝石です。行のゴール指定が省略されている場合は、その行で最後に使えるマスがゴールになります。
 
 | ファイル | 素材 |
 | --- | --- |
@@ -120,7 +120,7 @@ playEffect('ONE_CELL_COMEBACK', { gem: 'amethyst' });
 
 モード切替や「リセット」は入力額を維持して初期残高に戻します。「もう一度再生」は前回の取引や圧縮を、同じ金貨の構成から再生します。「演出スキップ」はお釣りと圧縮を反映した結果を表示します。取引が終わってから金額を変更し、同じモードで新しく開始するときも初期残高から試せます。
 
-[`src/features/bank/application/bank-api.ts`](./src/features/bank/application/bank-api.ts) の `playBankTransaction()` で、プレイヤーから金庫への支払い（`withdraw`）と金庫からプレイヤーへの受け取り（`deposit`）を開始できます。プレビューのブラウザからは `window.gamblerBank.playBankTransaction()` として呼べます。
+[`src/game/gambler/bank/application/bank-api.ts`](./src/game/gambler/bank/application/bank-api.ts) の `playBankTransaction()` で、プレイヤーから金庫への支払い（`withdraw`）と金庫からプレイヤーへの受け取り（`deposit`）を開始できます。プレビューのブラウザからは `window.gamblerBank.playBankTransaction()` として呼べます。
 
 ```ts
 playBankTransaction({ type: 'deposit', playerId: 'player-1', amount: 100 });
@@ -139,7 +139,7 @@ playBankTransaction({ type: 'withdraw', playerId: 'player-1', amount: 70, tender
 
 一覧は常に手番順です。順位は得点に基づき、同点は同順位とし、次の順位は同点の人数分を数えます（例：1位、1位、3位）。得点は50点・10点コインの合計で、デモの増減操作に合わせて額面別の枚数も更新します。
 
-- [`src/features/players/model/player-data.ts`](./src/features/players/model/player-data.ts) にプレイヤーデータ、手番・自分の指定、順位計算、得点通知イベントがあります。
+- [`src/game/gambler/players/model/player-data.ts`](./src/game/gambler/players/model/player-data.ts) にプレイヤーデータ、手番・自分の指定、順位計算、得点通知イベントがあります。
 - `player-modal.tsx` はブラウザ標準のダイアログで表示とフォーカスを、`player-panels.tsx` は一覧・詳細・コイン内訳を管理します。
 - ゴールドフレームと手番の光はCSS、選択カードの拡大・復帰はブラウザのアニメーション機能を使っています。視覚効果を減らす設定では、移動や周囲を流れる光を省きます。
 
@@ -156,10 +156,10 @@ playBankTransaction({ type: 'withdraw', playerId: 'player-1', amount: 70, tender
 | --- | --- |
 | `src/features/casino-entry/ui/casino-flow.tsx`、`room-chooser.tsx`、`casino-doors.tsx`、`casino.css` | 入場、ルーム選択、扉の開閉、VIP卓、座席、READY、カウントダウン、完了表示 |
 | `src/features/casino-entry/ui/casino-assets.ts`、`asset-loader.ts` | 初回の画像読み込み・デコード、進捗、失敗分の再試行 |
-| `src/features/casino-entry/ui/connection.ts`、`src/shared/contracts/casino-entry.ts` | ルーム作成・IDによる入室確認、同期、復帰、退出、開始席順の受け渡し |
-| `src/platform/server/core/lobby.ts`、`participant-lifecycle.ts` | ランタイム非依存のREADY・カウント期限・開始席順・再接続期限判定 |
-| `src/platform/server/core/room.ts`、`room-registry.ts`、`src/platform/local-demo-servers/start.ts` | 一つのRoom実体と管理表を共有し、待機室から対戦へ同じ参加者・秘密トークンを引き継ぐ |
-| `src/platform/local-demo-servers/casino-entry/server/http.ts`、`dice/server/http.ts`、`src/platform/server/websocket.ts` | Node通信入口、プロトコル変換、共通WebSocket制御 |
+| `src/features/casino-entry/ui/connection.ts`、`src/game/gambler/contracts/casino-entry.ts` | ルーム作成・IDによる入室確認、同期、復帰、退出、開始席順の受け渡し |
+| `src/game-core/room/lobby.ts`、`participant-lifecycle.ts` | ランタイム非依存のREADY・カウント期限・開始席順・再接続期限判定 |
+| `src/game/gambler/server/room.ts`、`src/game-core/room/room-registry.ts`、`src/platform/local-demo-servers/start.ts` | 一つのRoom実体と管理表を共有し、待機室から対戦へ同じ参加者・秘密トークンを引き継ぐ |
+| `src/platform/local-demo-servers/casino-entry/server/http.ts`、`dice/server/http.ts`、`src/core/websocket.ts` | Node通信入口、プロトコル変換、共通WebSocket制御 |
 | `sound.ts` | クリック操作後に再生できる扉の金属音 |
 
 画面は読み込み完了後もボタンを押すまで閉じたままです。CSS 3Dの遠近法と左右の蝶番で入口と部屋の扉を奥へ回転させます。卓を操作できるのは部屋の扉が開き切ってからです。端末の視覚効果を減らす設定に従い、回転などを省略します。
@@ -183,13 +183,14 @@ playBankTransaction({ type: 'withdraw', playerId: 'player-1', amount: 70, tender
 ## ソース構成
 
 - `src/app/` — 6つの個別プレビュー
-- `src/features/` — ダイス、ボード、エフェクト、プレイヤー、カジノエントリー、バンク
+- `src/features/casino-entry/` — カジノ入場とルーム選択
+- `src/game/gambler/` — ダイス、ボード、エフェクト、プレイヤー、バンクとゲームのルール
 - `src/shared/assets/` — 共有素材
-- `src/shared/contracts/` — ダイスとカジノ入場の既存メッセージ形式
-- `src/platform/server/core/` — ランタイム非依存のロビー、ダイス規則、参加者期限、固定ステップ処理
-- `src/platform/server/websocket.ts` — Node サーバー共通の WebSocket 接続制御
+- `src/game/gambler/contracts/` — ダイスとカジノ入場の既存メッセージ形式
+- `src/game-core/` — ランタイム非依存のロビー、参加者期限、ダイス物理と固定ステップ処理
+- `src/core/websocket.ts` — Node サーバー共通の WebSocket 接続制御
 - `src/platform/local-demo-servers/` — Node起動元とカジノ・ダイスの通信入口、物理ロール実行
 - `src/dev/preview-data/` — デモ盤面などのサンプルデータ
 - `src/dev/tests/` — 要素別・サーバー通信とcoreの回帰テスト
 
-各要素のソースは `src/features/<feature>/ui/` と `model/` を基本に分けています。既存のダイス物理は `src/features/dice/server/physics.ts` にあります。サンプル盤面と画面操作はデモ専用で、6要素間を通した正式なゲーム進行、得点処理、勝敗判定を実装するものではありません。
+各要素のソースは `src/game/gambler/<feature>/ui/` と `model/` を基本に分けています。共通のダイス物理は `src/game-core/physics/` にあります。サンプル盤面と画面操作はデモ専用で、6要素間を通した正式なゲーム進行、得点処理、勝敗判定を実装するものではありません。

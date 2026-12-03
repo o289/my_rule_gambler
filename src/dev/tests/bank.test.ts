@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BankPlayer } from '../../features/bank/application/bank-player';
-import { bankBalance, collectionPlan, compressionTiming, readBankTransaction, selectExchange, selectPayment } from '../../features/bank/model/bank-model';
+import { BankPlayer } from '../../game/gambler/bank/application/bank-player';
+import { bankBalance, collectionPlan, compressionTiming, readBankTransaction, selectExchange, selectPayment } from '../../game/gambler/bank/model/bank-model';
 import { DEMO_PLAYER, DEMO_RESERVE, DEMO_WALLET } from '../preview-data/bank-demo';
-import type { BankDirection, Coin } from '../../features/bank/model/bank-model';
+import type { BankDirection, Coin } from '../../game/gambler/bank/model/bank-model';
 
 function transaction(type: BankDirection, amount: number) {
   return { type, playerId: DEMO_PLAYER.id, amount };

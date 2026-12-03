@@ -1,19 +1,20 @@
+import { GAMBLER_GAME_ID } from '../../../game/gambler/game-id';
 import { useAudioActivation } from '../../../shared/audio/use-audio-activation';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { CSSProperties, RefObject } from 'react';
-import { MAX_PLAYERS, MIN_PLAYERS } from '../../../shared/contracts/casino-entry';
-import type { CasinoRoomInfo, Seat } from '../../../shared/contracts/casino-entry';
-import { DEFAULT_GAME_RULES, STARTING_DICE_OPTIONS, VICTORY_POINT_OPTIONS } from '../../../shared/contracts/game-rules';
-import type { GameRules } from '../../../shared/contracts/game-rules';
+import { MAX_PLAYERS, MIN_PLAYERS } from '../../../game/gambler/contracts/casino-entry';
+import type { CasinoRoomInfo, Seat } from '../../../game/gambler/contracts/casino-entry';
+import { DEFAULT_GAME_RULES, STARTING_DICE_OPTIONS, VICTORY_POINT_OPTIONS } from '../../../game/gambler/contracts/game-rules';
+import type { GameRules } from '../../../game/gambler/contracts/game-rules';
 import type { Admission, CasinoRoomTransport, ConnectionView } from './connection';
 import { CasinoDoors, DOOR_FALLBACK_MS, RoomDoor, ROOM_UNLOCK_MS } from './casino-doors';
 import { RoomChooser } from './room-chooser';
 import type { RoomAction, RoomProblem, RoomRequest } from './room-chooser';
 import { casinoAssets, entranceGems } from './casino-assets';
 import { releaseDecodedImages } from './asset-loader';
-import { CrownIcon } from '../../players/ui/vip-icons';
-import { RulebookDialog } from '../../rulebook/ui/rulebook-dialog';
-import '../../players/ui/style.css';
+import { CrownIcon } from '../../../game/gambler/players/ui/vip-icons';
+import { RulebookDialog } from '../../../game/gambler/rulebook/ui/rulebook-dialog';
+import '../../../game/gambler/players/ui/style.css';
 import './casino.css';
 
 export type CasinoPhase =
@@ -327,7 +328,7 @@ export function CasinoFlow({ connection, audio, invitedRoom, onRoomChanged }: {
   useEffect(() => {
     if (!entered || !gameRoomId || enteringRoom.current === gameRoomId) return;
     enteringRoom.current = gameRoomId;
-    window.location.replace(`/?game=dice&room=${encodeURIComponent(gameRoomId)}`);
+    window.location.replace(`/?game=${GAMBLER_GAME_ID}&room=${encodeURIComponent(gameRoomId)}`);
   }, [entered, gameRoomId]);
 
   function load() {

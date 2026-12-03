@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { DEFAULT_GAME_RULES } from '../../shared/contracts/game-rules';
+import { DEFAULT_GAME_RULES } from '../../game/gambler/contracts/game-rules';
 import { VipLobby } from '../../features/casino-entry/ui/casino-flow';
 import type { ConnectionView } from '../../features/casino-entry/ui/connection';
-import { FinalResults } from '../../features/dice/ui/final-results';
-import '../../features/dice/ui/style.css';
+import { FinalResults } from '../../game/gambler/dice/ui/final-results';
+import '../../game/gambler/dice/ui/style.css';
 
 const room = { id: '00000000', name: 'プレビュー卓' };
 const players = [

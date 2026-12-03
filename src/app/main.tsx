@@ -1,6 +1,13 @@
 import { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
+import { GAMBLER_GAME_ID } from '../game/gambler/game-id';
+import { GameRegistry } from '../game-core/game-registry';
+import { resolveGameLocation } from './game-location';
 import './style.css';
+
+const Gambler = lazy(() => import('../game/gambler/ui/Game'));
+const games = new GameRegistry<typeof Gambler>();
+games.register(GAMBLER_GAME_ID, Gambler);
 
 const Dice = lazy(() => import('./previews/DicePreview'));
 const Casino = lazy(() => import('./previews/CasinoEntryPreview'));
@@ -28,13 +35,15 @@ const options: readonly { id: PreviewId; label: string; description: string }[] 
 
 function App() {
   const params = new URLSearchParams(location.search);
-  const game = params.get('game');
-  const gameRoom = game === 'dice' && /^[a-f0-9]{8}$/i.test(params.get('room') ?? '');
+  const gameLocation = resolveGameLocation(params, games);
   const value = import.meta.env.MODE === 'stg' ? null : params.get('preview');
   const selected = value && previews && Object.hasOwn(previews, value) ? value as PreviewId : null;
   const showList = value === 'list';
-  if (gameRoom) {
-    return <Suspense fallback={<div className="preview-loading" role="status">対戦を読み込んでいます…</div>}><Dice /></Suspense>;
+  if (gameLocation) {
+    const Game = gameLocation.game;
+    return <Suspense fallback={<div className="preview-loading" role="status">ゲームを読み込んでいます…</div>}>
+      <Game room={gameLocation.room} />
+    </Suspense>;
   }
   if (selected && previews) {
     const Preview = previews[selected];

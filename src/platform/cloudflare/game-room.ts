@@ -1,11 +1,12 @@
-import { readClientMessage as readLobbyMessage } from '../../shared/contracts/casino-entry';
-import type { CasinoRoomInfo, ClientMessage as LobbyClientMessage, ServerMessage as LobbyServerMessage } from '../../shared/contracts/casino-entry';
-import { parseRoomName } from '../../shared/contracts/casino-entry';
-import { readClientMessage as readDiceMessage } from '../../shared/contracts/dice';
-import type { ClientMessage as DiceClientMessage, ServerMessage as DiceServerMessage } from '../../shared/contracts/dice';
-import { Room } from '../server/core/room';
-import type { RoomRuntime } from '../server/core/ports';
-import type { DicePeer, LobbyPeer } from '../server/core/room';
+import { readClientMessage as readLobbyMessage } from '../../game/gambler/contracts/casino-entry';
+import type { CasinoRoomInfo, ClientMessage as LobbyClientMessage, ServerMessage as LobbyServerMessage } from '../../game/gambler/contracts/casino-entry';
+import { parseRoomName } from '../../game/gambler/contracts/casino-entry';
+import { readClientMessage as readDiceMessage } from '../../game/gambler/contracts/dice';
+import type { ClientMessage as DiceClientMessage, ServerMessage as DiceServerMessage } from '../../game/gambler/contracts/dice';
+import type { Room } from '../../game/gambler/server/room';
+import { serverRoom } from '../server/games';
+import type { RoomRuntime } from '../../game/gambler/server/ports';
+import type { DicePeer, LobbyPeer } from '../../game/gambler/server/room';
 import type { CloudflareRoomRuntimeOptions } from './room-runtime';
 import { createCloudflareRoomRuntime } from './room-runtime';
 
@@ -102,9 +103,9 @@ export class GameRoomObject {
       this.roomInfo = saved;
       const persisted = await state.storage.get<unknown>('room-state');
       if (persisted === undefined) {
-        this.room = new Room(saved, this.runtime, { mode: 'standard' });
+        this.room = new serverRoom(saved, this.runtime, { mode: 'standard' });
       } else {
-        this.room = Room.restore(saved, this.runtime, persisted) ?? null;
+        this.room = serverRoom.restore(saved, this.runtime, persisted) ?? null;
         if (!this.room) this.persistenceBlocked = true;
         else {
           this.persistedSnapshot = JSON.stringify(persisted);
@@ -298,12 +299,12 @@ export class GameRoomObject {
       const saved = roomInfo(await this.state.storage.get<unknown>('room'));
       if (saved) {
         this.roomInfo = saved;
-        this.room ??= new Room(saved, this.runtime, { mode: 'standard' });
+        this.room ??= new serverRoom(saved, this.runtime, { mode: 'standard' });
         return;
       }
       await this.state.storage.put('room', info);
       this.roomInfo = info;
-      this.room = new Room(info, this.runtime, { mode: 'standard' });
+      this.room = new serverRoom(info, this.runtime, { mode: 'standard' });
       created = true;
     });
     return created ? json(info, 201) : json({ error: 'Room ID collision' }, 409);

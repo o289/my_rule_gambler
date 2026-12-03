@@ -5,12 +5,12 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
-import { parseRoomId, parseRoomName, readServerMessage as readLobbyServerMessage } from '../../shared/contracts/casino-entry';
-import type { ServerMessage as LobbyServerMessage } from '../../shared/contracts/casino-entry';
-import { readServerMessage as readDiceServerMessage } from '../../shared/contracts/dice';
-import type { ServerMessage as DiceServerMessage } from '../../shared/contracts/dice';
-import { createGoalBoard } from '../../features/board/model/goal-layout';
-import { nextOpenCell, requiredGemAt } from '../../features/board/model/board-model';
+import { parseRoomId, parseRoomName, readServerMessage as readLobbyServerMessage } from '../../game/gambler/contracts/casino-entry';
+import type { ServerMessage as LobbyServerMessage } from '../../game/gambler/contracts/casino-entry';
+import { readServerMessage as readDiceServerMessage } from '../../game/gambler/contracts/dice';
+import type { ServerMessage as DiceServerMessage } from '../../game/gambler/contracts/dice';
+import { createGoalBoard } from '../../game/gambler/board/model/goal-layout';
+import { nextOpenCell, requiredGemAt } from '../../game/gambler/board/model/board-model';
 
 process.env.WRANGLER_LOG_PATH ??= '/tmp/gambler-wrangler-test.log';
 process.env.WRANGLER_SEND_METRICS ??= 'false';

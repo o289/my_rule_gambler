@@ -1,6 +1,6 @@
-import type { LobbyState } from '../../../shared/contracts/casino-entry';
-import { DEFAULT_GAME_RULES } from '../../../shared/contracts/game-rules';
-import type { GameRules } from '../../../shared/contracts/game-rules';
+import type { LobbyState } from '../contracts/casino-entry';
+import { DEFAULT_GAME_RULES } from '../contracts/game-rules';
+import type { GameRules } from '../contracts/game-rules';
 import type { LobbyCountdownState, LobbyParticipant } from '../../../game-core/room/lobby';
 
 export function createLobbyState(

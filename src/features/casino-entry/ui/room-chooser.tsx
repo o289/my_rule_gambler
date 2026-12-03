@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { parseRoomId, ROOM_ID_MAX } from '../../../shared/contracts/casino-entry';
+import { parseRoomId, ROOM_ID_MAX } from '../../../game/gambler/contracts/casino-entry';
 
 export type RoomRequest = ['create'] | ['join', roomId: string];
 export type RoomAction = RoomRequest[0];

@@ -1,6 +1,6 @@
-import { parseJson, parseRoomId, parseRoomName, readServerMessage } from '../../../shared/contracts/casino-entry';
-import type { CasinoRoomInfo, ClientMessage, LobbyState, ServerMessage } from '../../../shared/contracts/casino-entry';
-import type { GameRules } from '../../../shared/contracts/game-rules';
+import { parseJson, parseRoomId, parseRoomName, readServerMessage } from '../../../game/gambler/contracts/casino-entry';
+import type { CasinoRoomInfo, ClientMessage, LobbyState, ServerMessage } from '../../../game/gambler/contracts/casino-entry';
+import type { GameRules } from '../../../game/gambler/contracts/game-rules';
 
 export interface ConnectionView {
   status: 'idle' | 'connecting' | 'online' | 'offline';

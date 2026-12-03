@@ -4,10 +4,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
 import { startLocalDemoServers } from '../../platform/local-demo-servers/start';
-import { parseJson as parseLobby, readServerMessage as readLobby } from '../../shared/contracts/casino-entry';
-import type { ClientMessage as LobbyClientMessage, ServerMessage as LobbyServerMessage } from '../../shared/contracts/casino-entry';
-import { parseJson as parseDice, readServerMessage as readDice } from '../../shared/contracts/dice';
-import type { ClientMessage as DiceClientMessage, ServerMessage as DiceServerMessage } from '../../shared/contracts/dice';
+import { parseJson as parseLobby, readServerMessage as readLobby } from '../../game/gambler/contracts/casino-entry';
+import type { ClientMessage as LobbyClientMessage, ServerMessage as LobbyServerMessage } from '../../game/gambler/contracts/casino-entry';
+import { parseJson as parseDice, readServerMessage as readDice } from '../../game/gambler/contracts/dice';
+import type { ClientMessage as DiceClientMessage, ServerMessage as DiceServerMessage } from '../../game/gambler/contracts/dice';
 
 class LobbyClient {
   readonly socket: WebSocket;
