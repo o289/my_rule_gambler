@@ -3,7 +3,7 @@ import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { readClientMessage } from '../../../../shared/contracts/dice';
 import type { ClientMessage, ServerMessage } from '../../../../shared/contracts/dice';
-import { initPhysics } from '../../../../features/dice/server/physics';
+import { initPhysics } from './rapier-runtime';
 import { startWebSocketTransport } from '../../../server/websocket';
 import { NORMAL_ROOM_ID, RoomRegistry } from '../../../server/core/room-registry';
 import type { DicePeer } from '../../../server/core/room';

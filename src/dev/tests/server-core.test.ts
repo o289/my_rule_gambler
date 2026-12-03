@@ -16,7 +16,7 @@ import {
   rollRequestStatus,
   setFirstTurn,
 } from '../../platform/server/core/dice-game';
-import { advanceRoll } from '../../platform/server/core/dice/roll-engine';
+import { advanceRoll } from '../../game-core/physics/roll-engine';
 import {
   cancelLobbyCountdown,
   initialLobbyCountdownState,

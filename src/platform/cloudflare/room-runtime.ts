@@ -3,8 +3,8 @@ import type { RollSession, RollSessionCallbacks } from '../server/core/ports';
 import type { RollConfig, RollKind, Frame } from '../../shared/contracts/dice';
 import { CAPTURE_HZ } from '../../features/dice/model/geometry';
 import { PhysicsRoll } from '../../features/dice/server/physics';
-import type { PhysicsRuntime } from '../../features/dice/server/physics';
-import { advanceRoll } from '../server/core/dice/roll-engine';
+import type { PhysicsRuntime } from '../../game-core/physics/dice-roll';
+import { advanceRoll } from '../../game-core/physics/roll-engine';
 
 type CreateRollInput = { rollId: string; kind: RollKind; ids: readonly string[]; config: RollConfig };
 
