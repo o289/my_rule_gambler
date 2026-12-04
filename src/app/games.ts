@@ -11,6 +11,7 @@ interface BrowserGame {
 
 export const browserGames: readonly BrowserGame[] = [
   { id: GAMBLER_GAME_ID, name: 'ギャンブラー', screen: lazy(() => import('../game/gambler/ui/Game')) },
+  // game:create browser entries
 ];
 
 export const gameScreens = new GameRegistry<BrowserGame['screen']>();
