@@ -3,6 +3,7 @@ export const gameAvailability: Readonly<Record<string, boolean>> = {
   dice: true,
   roulette: false,
   'card-table': false,
+  // game:create availability entries
 };
 
 export function gameEnabled(id: string) {

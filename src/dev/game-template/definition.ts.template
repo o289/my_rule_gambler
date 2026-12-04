@@ -1,0 +1,12 @@
+import type { ServerGame } from '../../../game-core/server-game';
+import { readCount } from '../model';
+
+export const serverGame: ServerGame = {
+  create: () => 0,
+  restore: readCount,
+  command(state, _playerId, command) {
+    const count = readCount(state);
+    return command === 'increment' && count !== undefined && count < Number.MAX_SAFE_INTEGER
+      ? count + 1 : undefined;
+  },
+};

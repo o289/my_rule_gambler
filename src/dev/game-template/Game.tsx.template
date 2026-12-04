@@ -1,0 +1,96 @@
+import { useEffect, useRef, useState } from 'react';
+import { casinoTokenStorageKey } from '../../../features/casino-entry/ui/connection';
+import { readMatchMessage } from '../../../game-core/match-protocol';
+import { GAME_ID } from '../game-id';
+import { readCount } from '../model';
+
+export default function Game({ room }: { room: string | null }) {
+  const [count, setCount] = useState<number>();
+  const [status, setStatus] = useState('');
+  const [online, setOnline] = useState(false);
+  const socket = useRef<WebSocket | null>(null);
+
+  useEffect(() => {
+    setCount(undefined);
+    setOnline(false);
+    setStatus('');
+    if (!room) return;
+    const roomId = room;
+    let token: string | null;
+    try { token = sessionStorage.getItem(casinoTokenStorageKey(roomId)); }
+    catch { setStatus('参加情報を読み込めませんでした。'); return; }
+    if (!token) {
+      setStatus('カジノからルームに参加してください。');
+      return;
+    }
+
+    const endpoint = new URL('/dice-ws', location.href);
+    endpoint.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    if (import.meta.env.MODE === 'stg') endpoint.searchParams.set('room', roomId);
+    let active = true;
+    let retry: number | undefined;
+    function connect() {
+      const connection = new WebSocket(endpoint);
+      socket.current = connection;
+      let rejected = false;
+      let welcomed = false;
+      setStatus('ルームに接続しています…');
+      connection.addEventListener('open', () => {
+        connection.send(JSON.stringify({ type: 'join', room: roomId, game: GAME_ID, token }));
+      });
+      connection.addEventListener('message', event => {
+        if (!active || typeof event.data !== 'string') return;
+        let data: unknown;
+        try { data = JSON.parse(event.data); }
+        catch { setStatus('ルームからの応答を読み込めませんでした。'); return; }
+        if (typeof data === 'object' && data !== null && 'type' in data && data.type === 'error'
+          && 'message' in data && typeof data.message === 'string') {
+          rejected = !welcomed;
+          setStatus(data.message);
+          return;
+        }
+        const message = readMatchMessage(data);
+        if (message?.game !== GAME_ID) return;
+        const next = readCount(message.state);
+        if (next === undefined) return;
+        if (message.type === 'match-welcome') welcomed = true;
+        setCount(next);
+        setOnline(welcomed);
+        setStatus('');
+      });
+      connection.addEventListener('close', event => {
+        if (!active) return;
+        setOnline(false);
+        if (rejected) return;
+        if (event.code === 4001) {
+          setStatus('この席は別の接続で使用中です。');
+          return;
+        }
+        setStatus('ルームに再接続しています…');
+        retry = window.setTimeout(connect, 900);
+      });
+    }
+    connect();
+    return () => {
+      active = false;
+      window.clearTimeout(retry);
+      socket.current?.close();
+      socket.current = null;
+    };
+  }, [room]);
+
+  function increment() {
+    const connection = socket.current;
+    if (connection?.readyState === WebSocket.OPEN) {
+      connection.send(JSON.stringify({ type: 'match-command', command: 'increment' }));
+    }
+  }
+
+  return <main>
+    <h1>{GAME_ID}</h1>
+    <p>カウント <output>{count ?? '–'}</output></p>
+    <button type="button" disabled={!online} onClick={increment}>カウントを増やす</button>
+    {status && <p role="status">{status}</p>}
+    {!room && <a href="/">カジノで部屋を選ぶ</a>}
+  </main>;
+}

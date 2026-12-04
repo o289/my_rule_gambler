@@ -3,6 +3,7 @@ import { gameEnabled } from '../../game-core/game-availability';
 import { isGameId } from '../../game-core/server-game';
 import type { ServerGame, ServerGames } from '../../game-core/server-game';
 import { GAMBLER_GAME_ID } from '../../game/gambler/game-id';
+// game:create server imports
 
 export function makeServerGames(
   definitions: readonly (readonly [string, ServerGame])[],
@@ -20,4 +21,6 @@ export function makeServerGames(
 }
 
 // The existing Gambler room adapts the legacy match protocol and save data.
-export const serverGames = makeServerGames([]);
+export const serverGames = makeServerGames([
+  // game:create server entries
+]);
