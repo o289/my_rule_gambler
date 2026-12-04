@@ -1,3 +1,4 @@
+import { browserGames } from '../../../app/games';
 import { GAMBLER_GAME_ID } from '../../../game/gambler/game-id';
 import { useAudioActivation } from '../../../shared/audio/use-audio-activation';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -95,8 +96,11 @@ export function VipLobby({ info, room, setReady, setRules, leave, blocked, deadl
   const joined = lobby?.seats.filter(seat => seat.online) ?? [];
   const ready = joined.filter(seat => seat.ready).length;
   const mine = joined.find(seat => seat.id === playerId);
-  const canConfigureRules = Boolean(mine && mine.id === lobby?.hostId && lobby.phase === 'waiting' && setRules);
-  const showRulesButton = Boolean(lobby && lobby.phase === 'waiting' && ready < joined.length);
+  const lobbyGame = lobby?.selectedGame ?? GAMBLER_GAME_ID;
+  const isGambler = lobbyGame === GAMBLER_GAME_ID;
+  const gameTitle = isGambler ? 'GAMBLER' : browserGames.find(game => game.id === lobbyGame)?.name ?? lobbyGame;
+  const canConfigureRules = Boolean(isGambler && mine && mine.id === lobby?.hostId && lobby.phase === 'waiting' && setRules);
+  const showRulesButton = Boolean(isGambler && lobby?.phase === 'waiting' && ready < joined.length);
   const [rulesOpen, setRulesOpen] = useState(false);
   const rulesButton = useRef<HTMLButtonElement>(null);
   const message = problem || (status !== 'online' ? status === 'connecting' ? 'ルームに接続しています' : 'ルームへの再接続を待っています'
@@ -123,7 +127,7 @@ export function VipLobby({ info, room, setReady, setRules, leave, blocked, deadl
           <div className="vip-felt">
             {deadline !== null
               ? <CountdownChip key={deadline} deadline={deadline} offset={clockOffset} />
-              : <div className="vip-table-mark"><Crest className="table-crown" /><span>GAMBLER</span>
+              : <div className="vip-table-mark"><Crest className="table-crown" /><span>{gameTitle}</span>
                 {(showRulesButton || rulesOpen) && <button ref={rulesButton} type="button" className="vip-table-rules" aria-haspopup="dialog"
                   aria-expanded={rulesOpen} aria-controls="room-rules-dialog" disabled={blocked || !showRulesButton}
                   onClick={() => { if (!blocked && showRulesButton) setRulesOpen(true); }}>ルール設定</button>}
@@ -134,7 +138,7 @@ export function VipLobby({ info, room, setReady, setRules, leave, blocked, deadl
       <footer className="vip-controls">
         <div className="vip-totals" aria-live="polite"><span>{joined.length} / {MAX_PLAYERS} 名</span><i aria-hidden="true" /><span>{ready} / {joined.length} READY</span></div>
         <p className="vip-status" role="status">{message}</p>
-        {!blocked && !enteringGame && <RulebookDialog disabled={rulesOpen} />}
+        {isGambler && !blocked && !enteringGame && <RulebookDialog disabled={rulesOpen} />}
         <button className="casino-action" id="ready-toggle" type="button" disabled={!mine || status !== 'online' || lobby?.phase === 'started'}
           aria-pressed={Boolean(mine?.ready)} onClick={() => setReady(!mine?.ready)}>
           <span>{mine?.ready ? 'READY 取消' : 'READY'}</span>
@@ -296,6 +300,7 @@ export function CasinoFlow({ connection, audio, invitedRoom, onRoomChanged }: {
   const entered = scene === 'ENTERED';
   const gameRoomId = info.status === 'online' && info.lobby?.phase === 'started'
     && info.lobby.startedPlayers?.some(player => player.id === info.playerId) ? info.room?.id : undefined;
+  const gameId = info.lobby?.selectedGame ?? GAMBLER_GAME_ID;
   const enteringGame = entered && gameRoomId !== undefined;
   const deadline = info.status === 'online' && info.lobby?.phase === 'countdown' ? info.lobby.startAt : null;
 
@@ -329,8 +334,8 @@ export function CasinoFlow({ connection, audio, invitedRoom, onRoomChanged }: {
   useEffect(() => {
     if (!entered || !gameRoomId || enteringRoom.current === gameRoomId) return;
     enteringRoom.current = gameRoomId;
-    window.location.replace(`/?game=${GAMBLER_GAME_ID}&room=${encodeURIComponent(gameRoomId)}`);
-  }, [entered, gameRoomId]);
+    window.location.replace(`/?game=${encodeURIComponent(gameId)}&room=${encodeURIComponent(gameRoomId)}`);
+  }, [entered, gameRoomId, gameId]);
 
   function load() {
     if (loaderBusy.current) return;
@@ -424,6 +429,7 @@ export function CasinoFlow({ connection, audio, invitedRoom, onRoomChanged }: {
       <RoomChooser invitedRoom={invitedRoom} pending={roomPending} problem={roomProblem} blocked={opening} submit={openRoom} />}
     {showLobby && roomView?.room && selectingGame && <GameFloor key={roomView.room.id}
       room={<RoomIdentity roomId={roomView.room.id} disabled={!entered} />}
+      availableGames={roomView.lobby?.availableGames}
       online={roomView.status === 'online'} canSelect={Boolean(roomView.playerId && roomView.playerId === roomView.lobby?.hostId)}
       problem={roomView.problem} blocked={!entered} onSelect={game => connection.selectGame(game)} leave={leave} />}
     {showLobby && roomView?.room && !selectingGame && <VipLobby info={roomView} room={roomView.room} setReady={ready => connection.setReady(ready)}

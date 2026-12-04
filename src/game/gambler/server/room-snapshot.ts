@@ -1,4 +1,4 @@
-import { GAMBLER_GAME_ID } from '../game-id';
+import { isGameId } from '../../../game-core/server-game';
 import { isRandomGoalLayout } from '../board/model/goal-layout';
 import type { RandomGoalLayout } from '../board/model/goal-layout';
 import type { CasinoRoomInfo, Seat } from '../contracts/casino-entry';
@@ -53,7 +53,8 @@ export interface RoomSnapshot {
   rollView: RollView | null;
   rules?: GameRules;
   rulesRevision?: number;
-  selectedGame?: typeof GAMBLER_GAME_ID | null;
+  selectedGame?: string | null;
+  registeredMatch?: { id: string; state: unknown };
   returnedToGameSelection?: boolean;
   totalDice?: number;
   pendingRound?: { playerId: string; startAt: number } | null;
@@ -146,7 +147,9 @@ function isRoomSnapshot(value: unknown, expectedInfo: CasinoRoomInfo): value is 
     || (value.rollView !== null && !rollView(value.rollView))
     || (value.rules !== undefined && !isGameRules(value.rules))
     || (value.rulesRevision !== undefined && !int(value.rulesRevision))
-    || (value.selectedGame !== undefined && value.selectedGame !== null && value.selectedGame !== GAMBLER_GAME_ID)
+    || (value.selectedGame !== undefined && value.selectedGame !== null && !isGameId(value.selectedGame))
+    || (value.registeredMatch !== undefined && (!record(value.registeredMatch)
+      || !isGameId(value.registeredMatch.id) || !('state' in value.registeredMatch)))
     || (value.returnedToGameSelection !== undefined && typeof value.returnedToGameSelection !== 'boolean')
     || (value.totalDice !== undefined && !int(value.totalDice, 30, 102))
     || (value.pendingRound !== undefined && value.pendingRound !== null

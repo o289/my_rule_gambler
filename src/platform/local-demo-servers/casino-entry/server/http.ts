@@ -1,4 +1,4 @@
-import { serverRoom } from '../../../server/games';
+import { serverGames } from '../../../server/games';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { serve } from '@hono/node-server';
@@ -14,7 +14,7 @@ export interface HttpOptions { port: number; registry?: RoomRegistry; countdownM
 
 export async function startCasinoServer(options: HttpOptions) {
   const ownsRegistry = !options.registry;
-  const registry = options.registry ?? new RoomRegistry(createNodeRoomRuntime({ allowPreviewDev: false }), options.countdownMs, serverRoom);
+  const registry = options.registry ?? new RoomRegistry(createNodeRoomRuntime({ allowPreviewDev: false }), options.countdownMs, serverGames);
   const app = new Hono();
   app.get('/health', context => context.json({ ready: true }));
 

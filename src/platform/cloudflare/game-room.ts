@@ -3,8 +3,11 @@ import type { CasinoRoomInfo, ClientMessage as LobbyClientMessage, ServerMessage
 import { parseRoomName } from '../../game/gambler/contracts/casino-entry';
 import { readClientMessage as readDiceMessage } from '../../game/gambler/contracts/dice';
 import type { ClientMessage as DiceClientMessage, ServerMessage as DiceServerMessage } from '../../game/gambler/contracts/dice';
-import type { Room } from '../../game/gambler/server/room';
-import { serverRoom } from '../server/games';
+import { Room } from '../../game/gambler/server/room';
+import { readMatchCommand } from '../../game-core/match-protocol';
+import type { MatchCommand, MatchMessage } from '../../game-core/match-protocol';
+import type { ServerGames } from '../../game-core/server-game';
+import { serverGames } from '../server/games';
 import type { RoomRuntime } from '../../game/gambler/server/ports';
 import type { DicePeer, LobbyPeer } from '../../game/gambler/server/room';
 import type { CloudflareRoomRuntimeOptions } from './room-runtime';
@@ -86,7 +89,7 @@ export class GameRoomObject {
   private cleanupTask: Promise<void> | null = null;
   private dissolveRequested = false;
 
-  constructor(private readonly state: RoomObjectState, runtimeOptions: CloudflareRoomRuntimeOptions = {}) {
+  constructor(private readonly state: RoomObjectState, runtimeOptions: CloudflareRoomRuntimeOptions = {}, private readonly games: ServerGames = serverGames) {
     this.runtime = createCloudflareRoomRuntime({
       ...runtimeOptions,
       schedule: (callback, delayMs) => this.schedule(callback, delayMs),
@@ -104,10 +107,10 @@ export class GameRoomObject {
       this.roomInfo = saved;
       const persisted = await state.storage.get<unknown>('room-state');
       if (persisted === undefined) {
-        this.room = new serverRoom({ id: saved.id, name: saved.name }, this.runtime, { mode: 'standard' });
+        this.room = new Room({ id: saved.id, name: saved.name }, this.runtime, { mode: 'standard' }, undefined, this.games);
         if (saved.gameSelection) this.room.requireGameSelection();
       } else {
-        this.room = serverRoom.restore({ id: saved.id, name: saved.name }, this.runtime, persisted) ?? null;
+        this.room = Room.restore({ id: saved.id, name: saved.name }, this.runtime, persisted, undefined, this.games) ?? null;
         if (!this.room) this.persistenceBlocked = true;
         else {
           this.persistedSnapshot = JSON.stringify(persisted);
@@ -302,14 +305,14 @@ export class GameRoomObject {
       if (saved) {
         this.roomInfo = saved;
         if (!this.room) {
-          this.room = new serverRoom({ id: saved.id, name: saved.name }, this.runtime, { mode: 'standard' });
+          this.room = new Room({ id: saved.id, name: saved.name }, this.runtime, { mode: 'standard' }, undefined, this.games);
           if (saved.gameSelection) this.room.requireGameSelection();
         }
         return;
       }
       await this.state.storage.put('room', info);
       this.roomInfo = info;
-      this.room = new serverRoom({ id: info.id, name: info.name }, this.runtime, { mode: 'standard' });
+      this.room = new Room({ id: info.id, name: info.name }, this.runtime, { mode: 'standard' }, undefined, this.games);
       if (info.gameSelection) this.room.requireGameSelection();
       created = true;
     });
@@ -327,14 +330,14 @@ export class GameRoomObject {
   private createDicePeer(socket: WebSocket): DicePeer {
     return {
       protocol: 'dice',
-      send: (message: DiceServerMessage, transient = false) => this.send(socket, message, transient),
+      send: (message: DiceServerMessage | MatchMessage, transient = false) => this.send(socket, message, transient),
       close: (code, reason) => socket.close(code ?? 4001, reason),
     };
   }
 
-  private send(socket: WebSocket, message: LobbyServerMessage | DiceServerMessage, transient = false) {
+  private send(socket: WebSocket, message: LobbyServerMessage | DiceServerMessage | MatchMessage, transient = false) {
     if (!transient && (message.type === 'state' || message.type === 'welcome'
-      || message.type === 'lobby-returned' || message.type === 'game-selection-returned')) {
+      || message.type === 'match-state' || message.type === 'match-welcome' || message.type === 'lobby-returned' || message.type === 'game-selection-returned')) {
       const snapshot = this.room?.snapshot();
       this.enqueuePersistence(async () => {
         await Promise.all([snapshot ? this.persistSnapshot(snapshot) : Promise.resolve(), this.updateAlarm()]);
@@ -345,7 +348,7 @@ export class GameRoomObject {
     return this.sendNow(socket, message, transient);
   }
 
-  private sendNow(socket: WebSocket, message: LobbyServerMessage | DiceServerMessage, transient = false) {
+  private sendNow(socket: WebSocket, message: LobbyServerMessage | DiceServerMessage | MatchMessage, transient = false) {
     if (socket.readyState !== WebSocket.OPEN) return false;
     if (socket.bufferedAmount > MAX_SEND_QUEUE_BYTES) {
       socket.close(1013, 'send queue full');
@@ -374,7 +377,7 @@ export class GameRoomObject {
       if (!message) { this.send(context.socket, INPUT_ERROR); return; }
       this.onLobbyMessage(context, message);
     } else {
-      const message = readDiceMessage(value);
+      const message = readDiceMessage(value) ?? readMatchCommand(value);
       if (!message) { this.send(context.socket, INPUT_ERROR); return; }
       this.onDiceMessage(context, message);
     }
@@ -409,7 +412,7 @@ export class GameRoomObject {
     }
   }
 
-  private onDiceMessage(context: Extract<Connection, { protocol: 'dice' }>, message: DiceClientMessage) {
+  private onDiceMessage(context: Extract<Connection, { protocol: 'dice' }>, message: DiceClientMessage | MatchCommand) {
     const room = this.room;
     const info = this.roomInfo;
     if (!room || !info) return;

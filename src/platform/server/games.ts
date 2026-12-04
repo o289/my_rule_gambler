@@ -1,13 +1,23 @@
 import { GameRegistry } from '../../game-core/game-registry';
+import { gameEnabled } from '../../game-core/game-availability';
+import { isGameId } from '../../game-core/server-game';
+import type { ServerGame, ServerGames } from '../../game-core/server-game';
 import { GAMBLER_GAME_ID } from '../../game/gambler/game-id';
-import { PREVIEW_ROOM_PREFIX, Room } from '../../game/gambler/server/room';
 
-const games = new GameRegistry<typeof Room>();
-games.register(GAMBLER_GAME_ID, Room);
+export function makeServerGames(
+  definitions: readonly (readonly [string, ServerGame])[],
+  enabled: (id: string) => boolean = gameEnabled,
+): ServerGames {
+  const games = new GameRegistry<ServerGame>();
+  for (const [id, game] of definitions) {
+    if (!isGameId(id) || id === GAMBLER_GAME_ID) throw new Error(`Invalid registered game ID: ${id}`);
+    games.register(id, game);
+  }
+  return {
+    enabledIds: [GAMBLER_GAME_ID, ...definitions.map(([id]) => id)].filter(enabled),
+    resolve: id => games.resolve(id),
+  };
+}
 
-// The room's game is selected on the server. Existing routes use the registered Gambler definition.
-const defaultRoom = games.resolve(GAMBLER_GAME_ID);
-if (!defaultRoom) throw new Error('Default game is not registered');
-
-export const serverRoom = defaultRoom;
-export { PREVIEW_ROOM_PREFIX };
+// The existing Gambler room adapts the legacy match protocol and save data.
+export const serverGames = makeServerGames([]);

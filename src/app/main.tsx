@@ -1,13 +1,8 @@
 import { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { GAMBLER_GAME_ID } from '../game/gambler/game-id';
-import { GameRegistry } from '../game-core/game-registry';
+import { gameScreens } from './games';
 import { resolveGameLocation } from './game-location';
 import './style.css';
-
-const Gambler = lazy(() => import('../game/gambler/ui/Game'));
-const games = new GameRegistry<typeof Gambler>();
-games.register(GAMBLER_GAME_ID, Gambler);
 
 const Dice = lazy(() => import('./previews/DicePreview'));
 const Casino = lazy(() => import('./previews/CasinoEntryPreview'));
@@ -35,7 +30,7 @@ const options: readonly { id: PreviewId; label: string; description: string }[] 
 
 function App() {
   const params = new URLSearchParams(location.search);
-  const gameLocation = resolveGameLocation(params, games);
+  const gameLocation = resolveGameLocation(params, gameScreens);
   const value = import.meta.env.MODE === 'stg' ? null : params.get('preview');
   const selected = value && previews && Object.hasOwn(previews, value) ? value as PreviewId : null;
   const showList = value === 'list';
