@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Quaternion as Rotation, Vector3 } from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { DIE_BEVEL, DIE_SIZE, TRAY, upperFace } from '../../features/dice/model/geometry';
-import type { GemId, Quaternion } from '../../features/dice/model/geometry';
-import type { DiePose } from '../../shared/contracts/dice';
-import { PhysicsRoll, initPhysics, nudgeCocked } from '../../features/dice/server/physics';
+import { DIE_BEVEL, DIE_SIZE, TRAY, upperFace } from '../../game/gambler/dice/model/geometry';
+import type { GemId, Quaternion } from '../../game/gambler/dice/model/geometry';
+import type { DiePose } from '../../game/gambler/contracts/dice';
+import { PhysicsRoll } from '../../game/gambler/dice/server/physics';
+import { nudgeCocked } from '../../game-core/physics/dice-roll';
+import { initPhysics } from '../../platform/local-demo-servers/dice/server/rapier-runtime';
 
 await initPhysics();
 
@@ -51,7 +53,7 @@ test('どちらの更新頻度でも1〜5個のダイスがトレイ内で止ま
     for (const count of [1, 2, 3, 4, 5]) {
       for (const seed of [15, 351, 7137]) {
         const ids = Array.from({ length: count }, (_, index) => `die-${index + 1}`);
-        const roll = new PhysicsRoll({ rollId: 'physical-test', kind: 'initial', ids, hz, random: randomFrom(seed + count) });
+        const roll = new PhysicsRoll({ rollId: 'physical-test', kind: 'initial', ids, hz, random: randomFrom(seed + count) }, RAPIER);
         try {
           for (let index = 0; index < hz * 8 && !roll.settled; index += 1) {
             roll.step();

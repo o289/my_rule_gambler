@@ -3,15 +3,15 @@ import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
-import { DiceConnection } from '../../features/dice/ui/connection';
-import { standardTurnKey } from '../../features/dice/model/main-area';
-import { DEFAULT_CONFIG } from '../../shared/contracts/dice';
-import { DEFAULT_GAME_RULES } from '../../shared/contracts/game-rules';
-import { createGoalBoard } from '../../features/board/model/goal-layout';
-import { nextOpenCell, requiredGemAt } from '../../features/board/model/board-model';
+import { DiceConnection } from '../../game/gambler/dice/ui/connection';
+import { standardTurnKey } from '../../game/gambler/dice/model/main-area';
+import { DEFAULT_CONFIG } from '../../game/gambler/contracts/dice';
+import { DEFAULT_GAME_RULES } from '../../game/gambler/contracts/game-rules';
+import { createGoalBoard } from '../../game/gambler/board/model/goal-layout';
+import { nextOpenCell, requiredGemAt } from '../../game/gambler/board/model/board-model';
 import { startDiceServer } from '../../platform/local-demo-servers/dice/server/http';
-import { parseJson, readServerMessage } from '../../shared/contracts/dice';
-import type { ClientMessage, GameState, MatchSetup, ServerMessage } from '../../shared/contracts/dice';
+import { parseJson, readServerMessage } from '../../game/gambler/contracts/dice';
+import type { ClientMessage, GameState, MatchSetup, ServerMessage } from '../../game/gambler/contracts/dice';
 
 class Client {
   readonly socket: WebSocket;

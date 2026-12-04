@@ -4,8 +4,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
 import { startCasinoServer } from '../../platform/local-demo-servers/casino-entry/server/http';
-import { COUNTDOWN_MS, MAX_PLAYERS, parseJson, readServerMessage } from '../../shared/contracts/casino-entry';
-import type { ClientMessage, ServerMessage } from '../../shared/contracts/casino-entry';
+import { COUNTDOWN_MS, MAX_PLAYERS, parseJson, readServerMessage } from '../../game/gambler/contracts/casino-entry';
+import type { ClientMessage, ServerMessage } from '../../game/gambler/contracts/casino-entry';
 
 class Client {
   readonly socket: WebSocket;
@@ -169,4 +169,43 @@ test('作成時だけ部屋を確保し、参加を拒まれても座席一覧�
     await afterExit.start({ type: 'join', room: made.room.id });
     await afterExit.wait('error', event => event.code === 'NOT_FOUND');
   } finally { server.close(); }
+});
+
+test('新方式の部屋ではホストだけがゲームを確定し、参加者と再接続に選択結果を共有する', async t => {
+  const server = await startCasinoServer({ port: 0, countdownMs: 5 });
+  t.after(() => server.close());
+  const host = new Client(server.port);
+  const guest = new Client(server.port);
+  await host.start({ type: 'create', gameSelection: true });
+  const first = await host.wait('welcome');
+  const second = await guest.join(first.room.id);
+  assert.equal(first.state.selectedGame, null);
+  assert.equal(second.state.selectedGame, null);
+
+  guest.send({ type: 'select-game', game: 'dice' });
+  await guest.wait('error', message => message.code === 'GAME_SELECTION');
+  host.send({ type: 'select-game', game: 'unregistered' });
+  await host.wait('error', message => message.code === 'GAME_SELECTION');
+  const afterInvalid = host.received.length;
+  host.send({ type: 'ready', ready: true });
+  await host.wait('error', message => message.code === 'GAME_SELECTION', afterInvalid);
+
+  host.send({ type: 'select-game', game: 'dice' });
+  for (const player of [host, guest]) {
+    const ready = await player.wait('state', message => message.state.selectedGame === 'dice');
+    assert.equal(ready.state.phase, 'waiting');
+    assert.ok(ready.state.seats.every(seat => !seat.ready));
+  }
+
+  const reconnect = new Client(server.port);
+  const welcome = await reconnect.join(first.room.id, second.token);
+  assert.equal(welcome.state.selectedGame, 'dice');
+  assert.equal(welcome.playerId, second.playerId);
+
+  host.send({ type: 'ready', ready: true });
+  reconnect.send({ type: 'ready', ready: true });
+  await reconnect.wait('state', message => message.state.phase === 'started');
+  const afterStart = host.received.length;
+  host.send({ type: 'select-game', game: 'dice' });
+  await host.wait('error', message => message.code === 'GAME_SELECTION', afterStart);
 });

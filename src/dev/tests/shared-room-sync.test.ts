@@ -3,11 +3,13 @@ import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
+import { readMatchMessage } from '../../game-core/match-protocol';
+import { counterGames } from './fixtures/registered-counter';
 import { startLocalDemoServers } from '../../platform/local-demo-servers/start';
-import { parseJson as parseLobby, readServerMessage as readLobby } from '../../shared/contracts/casino-entry';
-import type { ClientMessage as LobbyClientMessage, ServerMessage as LobbyServerMessage } from '../../shared/contracts/casino-entry';
-import { parseJson as parseDice, readServerMessage as readDice } from '../../shared/contracts/dice';
-import type { ClientMessage as DiceClientMessage, ServerMessage as DiceServerMessage } from '../../shared/contracts/dice';
+import { parseJson as parseLobby, readServerMessage as readLobby } from '../../game/gambler/contracts/casino-entry';
+import type { ClientMessage as LobbyClientMessage, ServerMessage as LobbyServerMessage } from '../../game/gambler/contracts/casino-entry';
+import { parseJson as parseDice, readServerMessage as readDice } from '../../game/gambler/contracts/dice';
+import type { ClientMessage as DiceClientMessage, ServerMessage as DiceServerMessage } from '../../game/gambler/contracts/dice';
 
 class LobbyClient {
   readonly socket: WebSocket;
@@ -126,6 +128,76 @@ test('通常起動ではカジノとダイスの接続を同じ部屋につな�
     const denied = await unknown.wait('error');
     assert.equal(denied.type, 'error');
     assert.equal(denied.code, 'NOT_FOUND');
+  } finally {
+    for (const socket of sockets) if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) socket.terminate();
+    servers.close();
+  }
+});
+
+test('登録済みの別ゲームを同じ部屋で選択、開始、操作、再接続できる', { timeout: 12_000 }, async () => {
+  const servers = await startLocalDemoServers({
+    dicePort: 0, casinoPort: 0, allowDev: false, countdownMs: 35, games: counterGames,
+  });
+  const sockets: WebSocket[] = [];
+  try {
+    const host = new LobbyClient(servers.casinoPort);
+    const guest = new LobbyClient(servers.casinoPort);
+    const otherRoom = new LobbyClient(servers.casinoPort);
+    sockets.push(host.socket, guest.socket, otherRoom.socket);
+    await host.send({ type: 'create', gameSelection: true });
+    await otherRoom.send({ type: 'create', gameSelection: true });
+    const first = await host.wait('welcome');
+    const other = await otherRoom.wait('welcome');
+    assert.deepEqual(first.state.availableGames, ['dice', 'counter']);
+    assert.equal(first.state.selectedGame, null);
+    assert.notEqual(first.room.id, other.room.id);
+    await guest.send({ type: 'join', room: first.room.id });
+    const second = await guest.wait('welcome');
+
+    await host.send({ type: 'ready', ready: true });
+    await host.wait('error', message => message.code === 'GAME_SELECTION');
+    await host.send({ type: 'select-game', game: 'disabled-counter' });
+    await host.send({ type: 'select-game', game: 'unknown' });
+    await guest.send({ type: 'select-game', game: 'counter' });
+    await guest.wait('error', message => message.code === 'GAME_SELECTION');
+    await host.send({ type: 'select-game', game: 'counter' });
+    await guest.wait('state', message => message.state.selectedGame === 'counter');
+    assert.ok(otherRoom.messages.every(message => message.type !== 'state' || message.state.selectedGame === null));
+
+    await Promise.all([host, guest].map(client => client.send({ type: 'ready', ready: true })));
+    const started = await guest.wait('state', message => message.state.phase === 'started');
+    assert.equal(started.state.selectedGame, 'counter');
+    assert.deepEqual(started.state.startedPlayers?.map(seat => seat.id), [first.playerId, second.playerId]);
+
+    const wrong = new DiceClient(servers.dicePort);
+    sockets.push(wrong.socket);
+    await wrong.send({ type: 'join', room: first.room.id, game: 'dice', token: first.token });
+    assert.equal((await wrong.wait('error')).code, 'GAME');
+    async function connect(token: string) {
+      const socket = new WebSocket(`ws://127.0.0.1:${servers.dicePort}/ws`);
+      sockets.push(socket);
+      const messages: ReturnType<typeof readMatchMessage>[] = [];
+      socket.on('message', data => messages.push(readMatchMessage(parseDice(data.toString()))));
+      await once(socket, 'open');
+      socket.send(JSON.stringify({ type: 'join', room: first.room.id, game: 'counter', token }));
+      const deadline = performance.now() + 3000;
+      while (performance.now() < deadline) {
+        const welcome = messages.find(message => message?.type === 'match-welcome');
+        if (welcome) return { socket, welcome, messages };
+        await delay(8);
+      }
+      throw new Error('The registered match did not welcome the participant');
+    }
+    const player = await connect(first.token);
+    const viewer = await connect(second.token);
+    assert.deepEqual(player.welcome, { type: 'match-welcome', game: 'counter', playerId: first.playerId, state: 0 });
+    player.socket.send(JSON.stringify({ type: 'match-command', command: 'increment' }));
+    const deadline = performance.now() + 3000;
+    while (!viewer.messages.some(message => message?.type === 'match-state' && message.state === 1)
+      && performance.now() < deadline) await delay(8);
+    assert.ok(viewer.messages.some(message => message?.type === 'match-state' && message.state === 1));
+    const resumed = await connect(second.token);
+    assert.deepEqual(resumed.welcome, { type: 'match-welcome', game: 'counter', playerId: second.playerId, state: 1 });
   } finally {
     for (const socket of sockets) if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) socket.terminate();
     servers.close();

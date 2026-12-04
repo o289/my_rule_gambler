@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FrameStream } from '../../features/dice/ui/connection';
-import type { Frame } from '../../shared/contracts/dice';
+import { FrameStream } from '../../game/gambler/dice/ui/connection';
+import type { Frame } from '../../game/gambler/contracts/dice';
 
 function packet(rollId: string, seq: number, ms: number, phase: Frame['phase'] = 'rolling'): Frame {
   return { rollId, seq, simMs: ms, phase, dice: [], hits: [] };

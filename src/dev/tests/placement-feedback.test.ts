@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cellKey, initialState, playableColumns, requiredGemAt } from '../../features/board/model/board-model';
-import { createGoalBoard } from '../../features/board/model/goal-layout';
-import { confirmedPlacement, placementCandidates } from '../../features/dice/model/placement-feedback';
-import { DEFAULT_CONFIG } from '../../shared/contracts/dice';
-import type { GameState } from '../../shared/contracts/dice';
+import { cellKey, initialState, playableColumns, requiredGemAt } from '../../game/gambler/board/model/board-model';
+import { createGoalBoard } from '../../game/gambler/board/model/goal-layout';
+import { confirmedPlacement, placementCandidates } from '../../game/gambler/dice/model/placement-feedback';
+import { DEFAULT_CONFIG } from '../../game/gambler/contracts/dice';
+import type { GameState } from '../../game/gambler/contracts/dice';
 
 test('得点以外のマスや最終列も含め、配置可能なすべてのマスで配置演出を出せる', () => {
   const board = createGoalBoard(18);

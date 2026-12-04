@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { PhysicsRoll } from '../../../../features/dice/server/physics';
-import type { RoomRuntime } from '../../../server/core/ports';
+import { PhysicsRoll } from '../../../../game/gambler/dice/server/physics';
+import type { RoomRuntime } from '../../../../game/gambler/server/ports';
+import { requireRapier } from './rapier-runtime';
 import { RollRunner } from './roll-runner';
 
 export function createNodeRoomRuntime(options: { allowPreviewDev: boolean }): RoomRuntime {
@@ -13,7 +14,7 @@ export function createNodeRoomRuntime(options: { allowPreviewDev: boolean }): Ro
     cancelTimer: handle => clearTimeout(handle as ReturnType<typeof setTimeout>),
     allowPreviewDev: options.allowPreviewDev,
     createRoll(input, callbacks) {
-      const physics = new PhysicsRoll({ rollId: input.rollId, kind: input.kind, ids: input.ids, hz: input.config.hz });
+      const physics = new PhysicsRoll({ rollId: input.rollId, kind: input.kind, ids: input.ids, hz: input.config.hz }, requireRapier());
       const runner = new RollRunner(physics, input.config.hz, input.config.count, {
         frame: callbacks.frame,
         metrics: callbacks.metrics,

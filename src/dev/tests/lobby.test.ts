@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
-import { Room } from '../../platform/server/core/room';
-import type { LobbyPeer } from '../../platform/server/core/room';
-import type { RoomRuntime } from '../../platform/server/core/ports';
-import { MAX_PLAYERS, MIN_PLAYERS, readClientMessage, readServerMessage } from '../../shared/contracts/casino-entry';
-import type { ServerMessage } from '../../shared/contracts/casino-entry';
-import { DEFAULT_GAME_RULES } from '../../shared/contracts/game-rules';
+import { Room } from '../../game/gambler/server/room';
+import type { LobbyPeer } from '../../game/gambler/server/room';
+import type { RoomRuntime } from '../../game/gambler/server/ports';
+import { MAX_PLAYERS, MIN_PLAYERS, readClientMessage, readServerMessage } from '../../game/gambler/contracts/casino-entry';
+import type { ServerMessage } from '../../game/gambler/contracts/casino-entry';
+import { DEFAULT_GAME_RULES } from '../../game/gambler/contracts/game-rules';
 
 class Guest implements LobbyPeer {
   readonly protocol = 'lobby' as const;

@@ -1,8 +1,8 @@
-import { CAPTURE_HZ } from '../../../features/dice/model/geometry';
-import { PhysicsRoll } from '../../../features/dice/server/physics';
-import { advanceRoll } from '../../server/core/dice/roll-engine';
-import type { DiceResult, RollKind } from '../../../shared/contracts/dice';
-import { parseRoomName } from '../../../shared/contracts/casino-entry';
+import { CAPTURE_HZ } from '../../../game/gambler/dice/model/geometry';
+import { PhysicsRoll } from '../../../game/gambler/dice/server/physics';
+import { advanceRoll } from '../../../game-core/physics/roll-engine';
+import type { DiceResult, RollKind } from '../../../game/gambler/contracts/dice';
+import { parseRoomName } from '../../../game/gambler/contracts/casino-entry';
 import { GameRoomObject as GameRoomImplementation } from '../game-room';
 import { initializeCloudflareRapier } from '../rapier-runtime';
 import type { RoomObjectState } from '../game-room';
@@ -80,7 +80,8 @@ async function createGameRoom(request: Request, env: ProbeEnvironment) {
     return json({ error: 'Invalid room name' }, 400);
   }
   if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return json({ error: 'Invalid room name' }, 400);
-  const name = (payload as Record<string, unknown>).name;
+  const { name, gameSelection } = payload as Record<string, unknown>;
+  if (gameSelection !== undefined && gameSelection !== true) return json({ error: 'Invalid game selection' }, 400);
   if (name !== undefined && (typeof name !== 'string' || parseRoomName(name) !== name)) {
     return json({ error: 'ルーム名を1〜32文字で入力してください。' }, 400);
   }
@@ -89,7 +90,7 @@ async function createGameRoom(request: Request, env: ProbeEnvironment) {
     const id = newRoomId();
     const room = env.GAME_ROOMS.get(env.GAME_ROOMS.idFromName(id));
     const created = await room.fetch(new Request('https://room.internal/__create', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, name: name ?? id }),
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, name: name ?? id, gameSelection }),
     }));
     if (created.status === 409) continue;
     if (created.status !== 201) return json({ error: 'ルームを作成できませんでした。' }, 503);

@@ -1,11 +1,15 @@
-import { readClientMessage as readLobbyMessage } from '../../shared/contracts/casino-entry';
-import type { CasinoRoomInfo, ClientMessage as LobbyClientMessage, ServerMessage as LobbyServerMessage } from '../../shared/contracts/casino-entry';
-import { parseRoomName } from '../../shared/contracts/casino-entry';
-import { readClientMessage as readDiceMessage } from '../../shared/contracts/dice';
-import type { ClientMessage as DiceClientMessage, ServerMessage as DiceServerMessage } from '../../shared/contracts/dice';
-import { Room } from '../server/core/room';
-import type { RoomRuntime } from '../server/core/ports';
-import type { DicePeer, LobbyPeer } from '../server/core/room';
+import { readClientMessage as readLobbyMessage } from '../../game/gambler/contracts/casino-entry';
+import type { CasinoRoomInfo, ClientMessage as LobbyClientMessage, ServerMessage as LobbyServerMessage } from '../../game/gambler/contracts/casino-entry';
+import { parseRoomName } from '../../game/gambler/contracts/casino-entry';
+import { readClientMessage as readDiceMessage } from '../../game/gambler/contracts/dice';
+import type { ClientMessage as DiceClientMessage, ServerMessage as DiceServerMessage } from '../../game/gambler/contracts/dice';
+import { Room } from '../../game/gambler/server/room';
+import { readMatchCommand } from '../../game-core/match-protocol';
+import type { MatchCommand, MatchMessage } from '../../game-core/match-protocol';
+import type { ServerGames } from '../../game-core/server-game';
+import { serverGames } from '../server/games';
+import type { RoomRuntime } from '../../game/gambler/server/ports';
+import type { DicePeer, LobbyPeer } from '../../game/gambler/server/room';
 import type { CloudflareRoomRuntimeOptions } from './room-runtime';
 import { createCloudflareRoomRuntime } from './room-runtime';
 
@@ -45,12 +49,13 @@ const INPUT_ERROR = { type: 'error', code: 'INPUT', message: '操作の形式を
 interface AcceptableWebSocket extends WebSocket { accept(): void }
 declare const WebSocketPair: new () => { 0: WebSocket; 1: AcceptableWebSocket };
 
-function roomInfo(value: unknown): CasinoRoomInfo | null {
+function roomInfo(value: unknown): (CasinoRoomInfo & { gameSelection?: true }) | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
   if (typeof record.id !== 'string' || !ROOM_ID.test(record.id)
     || typeof record.name !== 'string' || parseRoomName(record.name) !== record.name) return null;
-  return { id: record.id, name: record.name };
+  if (record.gameSelection !== undefined && record.gameSelection !== true) return null;
+  return { id: record.id, name: record.name, ...(record.gameSelection ? { gameSelection: true } : {}) };
 }
 
 function json(value: unknown, status = 200) {
@@ -84,7 +89,7 @@ export class GameRoomObject {
   private cleanupTask: Promise<void> | null = null;
   private dissolveRequested = false;
 
-  constructor(private readonly state: RoomObjectState, runtimeOptions: CloudflareRoomRuntimeOptions = {}) {
+  constructor(private readonly state: RoomObjectState, runtimeOptions: CloudflareRoomRuntimeOptions = {}, private readonly games: ServerGames = serverGames) {
     this.runtime = createCloudflareRoomRuntime({
       ...runtimeOptions,
       schedule: (callback, delayMs) => this.schedule(callback, delayMs),
@@ -102,9 +107,10 @@ export class GameRoomObject {
       this.roomInfo = saved;
       const persisted = await state.storage.get<unknown>('room-state');
       if (persisted === undefined) {
-        this.room = new Room(saved, this.runtime, { mode: 'standard' });
+        this.room = new Room({ id: saved.id, name: saved.name }, this.runtime, { mode: 'standard' }, undefined, this.games);
+        if (saved.gameSelection) this.room.requireGameSelection();
       } else {
-        this.room = Room.restore(saved, this.runtime, persisted) ?? null;
+        this.room = Room.restore({ id: saved.id, name: saved.name }, this.runtime, persisted, undefined, this.games) ?? null;
         if (!this.room) this.persistenceBlocked = true;
         else {
           this.persistedSnapshot = JSON.stringify(persisted);
@@ -298,15 +304,19 @@ export class GameRoomObject {
       const saved = roomInfo(await this.state.storage.get<unknown>('room'));
       if (saved) {
         this.roomInfo = saved;
-        this.room ??= new Room(saved, this.runtime, { mode: 'standard' });
+        if (!this.room) {
+          this.room = new Room({ id: saved.id, name: saved.name }, this.runtime, { mode: 'standard' }, undefined, this.games);
+          if (saved.gameSelection) this.room.requireGameSelection();
+        }
         return;
       }
       await this.state.storage.put('room', info);
       this.roomInfo = info;
-      this.room = new Room(info, this.runtime, { mode: 'standard' });
+      this.room = new Room({ id: info.id, name: info.name }, this.runtime, { mode: 'standard' }, undefined, this.games);
+      if (info.gameSelection) this.room.requireGameSelection();
       created = true;
     });
-    return created ? json(info, 201) : json({ error: 'Room ID collision' }, 409);
+    return created ? json({ id: info.id, name: info.name }, 201) : json({ error: 'Room ID collision' }, 409);
   }
 
   private createLobbyPeer(socket: WebSocket): LobbyPeer {
@@ -320,13 +330,14 @@ export class GameRoomObject {
   private createDicePeer(socket: WebSocket): DicePeer {
     return {
       protocol: 'dice',
-      send: (message: DiceServerMessage, transient = false) => this.send(socket, message, transient),
+      send: (message: DiceServerMessage | MatchMessage, transient = false) => this.send(socket, message, transient),
       close: (code, reason) => socket.close(code ?? 4001, reason),
     };
   }
 
-  private send(socket: WebSocket, message: LobbyServerMessage | DiceServerMessage, transient = false) {
-    if (!transient && (message.type === 'state' || message.type === 'welcome' || message.type === 'lobby-returned')) {
+  private send(socket: WebSocket, message: LobbyServerMessage | DiceServerMessage | MatchMessage, transient = false) {
+    if (!transient && (message.type === 'state' || message.type === 'welcome'
+      || message.type === 'match-state' || message.type === 'match-welcome' || message.type === 'lobby-returned' || message.type === 'game-selection-returned')) {
       const snapshot = this.room?.snapshot();
       this.enqueuePersistence(async () => {
         await Promise.all([snapshot ? this.persistSnapshot(snapshot) : Promise.resolve(), this.updateAlarm()]);
@@ -337,7 +348,7 @@ export class GameRoomObject {
     return this.sendNow(socket, message, transient);
   }
 
-  private sendNow(socket: WebSocket, message: LobbyServerMessage | DiceServerMessage, transient = false) {
+  private sendNow(socket: WebSocket, message: LobbyServerMessage | DiceServerMessage | MatchMessage, transient = false) {
     if (socket.readyState !== WebSocket.OPEN) return false;
     if (socket.bufferedAmount > MAX_SEND_QUEUE_BYTES) {
       socket.close(1013, 'send queue full');
@@ -366,7 +377,7 @@ export class GameRoomObject {
       if (!message) { this.send(context.socket, INPUT_ERROR); return; }
       this.onLobbyMessage(context, message);
     } else {
-      const message = readDiceMessage(value);
+      const message = readDiceMessage(value) ?? readMatchCommand(value);
       if (!message) { this.send(context.socket, INPUT_ERROR); return; }
       this.onDiceMessage(context, message);
     }
@@ -396,12 +407,12 @@ export class GameRoomObject {
       room.exitLobby(context.id, context.peer);
       context.id = '';
       this.closeAfterCommit.set(context.socket, { code: 1000, reason: 'left room' });
-    } else if (message.type === 'clock' || message.type === 'ready' || message.type === 'set-rules') {
+    } else if (message.type === 'clock' || message.type === 'ready' || message.type === 'set-rules' || message.type === 'select-game') {
       room.commandLobby(context.id, context.peer, message);
     }
   }
 
-  private onDiceMessage(context: Extract<Connection, { protocol: 'dice' }>, message: DiceClientMessage) {
+  private onDiceMessage(context: Extract<Connection, { protocol: 'dice' }>, message: DiceClientMessage | MatchCommand) {
     const room = this.room;
     const info = this.roomInfo;
     if (!room || !info) return;
@@ -418,7 +429,7 @@ export class GameRoomObject {
       clearTimeout(context.timeout);
       context.timeout = undefined;
       context.id = room.connectDice(context.peer, message) ?? '';
-      if (!context.id) context.socket.close(1008, 'join rejected');
+      if (!context.id) this.closeAfterCommit.set(context.socket, { code: 1008, reason: 'join rejected' });
       return;
     }
     if (message.type === 'join') return;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readServerMessage } from '../../shared/contracts/dice';
-import { DEFAULT_GAME_RULES } from '../../shared/contracts/game-rules';
+import { readServerMessage } from '../../game/gambler/contracts/dice';
+import { DEFAULT_GAME_RULES } from '../../game/gambler/contracts/game-rules';
 
 function serverState(match: unknown) {
   const players = Array.from({ length: 6 }, (_, index) => ({

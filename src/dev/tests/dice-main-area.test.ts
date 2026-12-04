@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { canShowPreviewEndTurn, canSwitchDiceMainPanel, panelForTurnChange, shouldShowTurnAnnouncement } from '../../features/dice/model/main-area';
+import { canShowPreviewEndTurn, canSwitchDiceMainPanel, panelForTurnChange, shouldShowTurnAnnouncement } from '../../game/gambler/dice/model/main-area';
 
 test('手番切替後は本人に操作画面、他の人にボードを表示する', () => {
   assert.equal(panelForTurnChange(true), 'operations');

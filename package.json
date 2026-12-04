@@ -10,6 +10,7 @@
     "dev:web": "vp dev --host 127.0.0.1 --port 5178 --strictPort",
     "dev:dice-server": "node --import tsx src/platform/local-demo-servers/dice/server/start.ts",
     "dev:casino-server": "node --import tsx src/platform/local-demo-servers/casino-entry/server/start.ts",
+    "game:create": "node --import tsx src/dev/create-game.ts",
     "build": "vp build",
     "build:stg": "vp build --mode stg --outDir dist-stg",
     "typecheck": "tsc --noEmit -p tsconfig.json"

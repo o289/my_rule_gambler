@@ -1,4 +1,4 @@
-import type { Coin } from '../../features/bank/model/bank-model';
+import type { Coin } from '../../game/gambler/bank/model/bank-model';
 
 export const DEMO_PLAYER = { id: 'player-1', name: 'PLAYER 1' };
 export const DEMO_WALLET: readonly Coin[] = [

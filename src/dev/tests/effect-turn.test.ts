@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canSelect, cellKey, initialState } from '../../features/board/model/board-model';
-import { EffectPlayer } from '../../features/effects/application/effect-player';
-import { beatsFor, CONVERGING_LIGHT_STAGGER_MS, CONVERGING_LIGHT_TRAVEL_MS, readEffect, scoreLabel, settlementEffects, turnLabel } from '../../features/effects/model/effect-model';
-import { GEM_IDS } from '../../features/board/model/gem-ids';
-import type { Cue, EffectKind } from '../../features/effects/model/effect-model';
+import { canSelect, cellKey, initialState } from '../../game/gambler/board/model/board-model';
+import { EffectPlayer } from '../../game/gambler/effects/application/effect-player';
+import { beatsFor, CONVERGING_LIGHT_STAGGER_MS, CONVERGING_LIGHT_TRAVEL_MS, readEffect, scoreLabel, settlementEffects, turnLabel } from '../../game/gambler/effects/model/effect-model';
+import { GEM_IDS } from '../../game/gambler/board/model/gem-ids';
+import type { Cue, EffectKind } from '../../game/gambler/effects/model/effect-model';
 import {
   COMEBACK_BOARD, COMEBACK_GEM, COMEBACK_SCORE, CURRENT_PLAYER, LAST_CELL,
   TURN_PLAYERS,

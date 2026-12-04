@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { DEFAULT_GAME_RULES } from '../../shared/contracts/game-rules';
+import { DEFAULT_GAME_RULES } from '../../game/gambler/contracts/game-rules';
+import { GameFloor } from '../../features/casino-entry/ui/game-floor';
 import { VipLobby } from '../../features/casino-entry/ui/casino-flow';
 import type { ConnectionView } from '../../features/casino-entry/ui/connection';
-import { FinalResults } from '../../features/dice/ui/final-results';
-import '../../features/dice/ui/style.css';
+import { FinalResults } from '../../game/gambler/dice/ui/final-results';
+import '../../game/gambler/dice/ui/style.css';
 
 const room = { id: '00000000', name: 'プレビュー卓' };
 const players = [
@@ -14,6 +15,12 @@ const playerId = 'player-one';
 
 export default function ResultPreview() {
   const [ready, setReady] = useState<boolean | null>(null);
+  const [selectingGame, setSelectingGame] = useState(false);
+  if (selectingGame) return <div className="casino-flow">
+    <GameFloor room={<span>ルームID {room.id}</span>} canSelect online problem="" blocked={false}
+      leave={() => setSelectingGame(false)}
+      onSelect={() => { setSelectingGame(false); setReady(false); }} />
+  </div>;
   if (ready !== null) {
     const info: ConnectionView = {
       status: 'online', playerId, room, problem: '', clockOffset: 0,
@@ -32,6 +39,6 @@ export default function ResultPreview() {
       <div className="salon-mark"><span aria-hidden="true">◇</span>ATELIER NOIR</div>
       <span className="room-chip">{room.id}</span>
     </header>
-    <FinalResults players={players} winners={[playerId]} onReturn={setReady} />
+    <FinalResults players={players} winners={[playerId]} onReturn={setReady} onSelectGame={() => setSelectingGame(true)} />
   </main>;
 }
