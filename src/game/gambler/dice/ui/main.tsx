@@ -423,7 +423,8 @@ function App({ connection, boardAdapter, waitingForRoom }: DiceScreenProps) {
     <div className="settlement-stage">
     {presentationMode === 'result' && finalResult && info.match ? <FinalResults players={info.match.players} winners={finalResult.winners}
       connected={info.status === 'online'} pending={info.returningToLobby} problem={info.problem}
-      onReturn={ready => connection.returnToLobby(ready)} /> : <div className="dice-table-layout">
+      onReturn={ready => connection.returnToLobby(ready)}
+      onSelectGame={() => connection.returnToLobby('game-selection')} /> : <div className="dice-table-layout">
       <div className="dice-table-sidebar">
         <MatchPanel match={info.match} turnId={game?.turnId ?? null} playerId={info.playerId}
           turnSequence={game?.turnSequence ?? 0} settlement={settlement} effectsPlaying={Boolean(trayRoll || settlement)} />

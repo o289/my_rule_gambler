@@ -138,6 +138,7 @@ export type ClientMessage =
   | { type: 'config'; config: RollConfig }
   | { type: 'place'; rollId: string; dieId: string; row: number; column?: number; revision?: number }
   | { type: 'return-lobby'; ready: boolean; revision: number }
+  | { type: 'return-game-selection'; revision: number }
   | { type: 'end-turn'; revision: number; turnSequence?: number };
 
 export type ServerMessage =
@@ -146,6 +147,7 @@ export type ServerMessage =
   | { type: 'frame'; frame: Frame }
   | { type: 'metrics'; metrics: Metrics }
   | { type: 'lobby-returned'; revision: number }
+  | { type: 'game-selection-returned' }
   | { type: 'error'; code: string; message: string };
 
 const roomPattern = /^[a-z0-9][a-z0-9-]{0,31}$/;
@@ -197,6 +199,8 @@ export function readClientMessage(value: unknown): ClientMessage | null {
     case 'end-turn':
       return int(value.revision) && (value.turnSequence === undefined || int(value.turnSequence))
         ? { type: 'end-turn', revision: value.revision, turnSequence: value.turnSequence } : null;
+    case 'return-game-selection':
+      return int(value.revision) ? { type: 'return-game-selection', revision: value.revision } : null;
     case 'return-lobby':
       return typeof value.ready === 'boolean' && int(value.revision)
         ? { type: 'return-lobby', ready: value.ready, revision: value.revision } : null;
@@ -347,6 +351,7 @@ function metrics(value: unknown): value is Metrics {
 export function readServerMessage(value: unknown): ServerMessage | null {
   if (!record(value)) return null;
   switch (value.type) {
+    case 'game-selection-returned': return { type: 'game-selection-returned' };
     case 'lobby-returned': return int(value.revision) ? { type: 'lobby-returned', revision: value.revision } : null;
     case 'frame': return frame(value.frame) ? { type: 'frame', frame: value.frame } : null;
     case 'state':

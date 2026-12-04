@@ -88,6 +88,7 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
   private rules: GameRules = { ...DEFAULT_GAME_RULES };
   private rulesRevision = 0;
   private selectedGame: LobbyState['selectedGame'];
+  private returnedToGameSelection = false;
   private pendingRound: PendingRound | null = null;
   private roundTimer: TimerHandle | null = null;
   private completedRows: string[] = [];
@@ -132,6 +133,7 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
       rules: { ...this.rules },
       rulesRevision: this.rulesRevision,
       selectedGame: this.selectedGame,
+      returnedToGameSelection: this.returnedToGameSelection,
       game: stableGame ? { ...stableGame, board: [...stableGame.board].map(([key, placement]) => [key, { ...placement }]) } : null,
       boardSeed: this.boardSeed,
       boardLayout: this.boardLayout,
@@ -165,6 +167,7 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
     room.rules = saved.rules ? { ...saved.rules } : { ...DEFAULT_GAME_RULES };
     room.rulesRevision = saved.rulesRevision ?? 0;
     room.selectedGame = saved.selectedGame;
+    room.returnedToGameSelection = saved.returnedToGameSelection ?? false;
     room.game = saved.game ? { ...saved.game, board: new Map(saved.game.board) } : null;
     room.boardSeed = saved.boardSeed;
     room.boardLayout = saved.boardLayout;
@@ -272,6 +275,7 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
   protected initializeGame() {
     const previous = this.game;
     if (previous && previous.phase !== 'finished') return;
+    this.returnedToGameSelection = false;
     this.boardSeed = this.nextBoardSeed();
     if (this.mode === 'standard') {
       this.matchSeats = this.lobby.startedPlayers ?? [];
@@ -373,6 +377,7 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
       const peer = participant.peer;
       if (!peer) continue;
       if (peer.protocol === 'lobby') peer.send({ type: 'state', state: lobbyState });
+      else if (this.returnedToGameSelection) peer.send({ type: 'game-selection-returned' });
       else if (diceState) peer.send({ type: 'state', state: diceState, roll: this.rollView, match: this.matchState(),
         ...(settlement ? { settlement } : {}) });
     }
@@ -421,6 +426,10 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
       const member = this.participants.find(item => item.token === options.token && !item.exited);
       if (!member || !this.matchSeats.some(seat => seat.id === member.id)) {
         peer.send({ type: 'error', code: 'PARTICIPANT', message: 'この席は対戦に参加していません。' });
+        return null;
+      }
+      if (this.returnedToGameSelection) {
+        peer.send({ type: 'game-selection-returned' });
         return null;
       }
     }
@@ -510,9 +519,22 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
   commandDice(playerId: string, peer: DicePeer, message: DiceCommand) {
     const participant = this.participants.find(item => item.id === playerId && item.peer === peer);
     if (!participant || !this.game || !this.boardDefinition) return;
-    if (message.type === 'return-lobby') {
+    if (message.type === 'return-lobby' || message.type === 'return-game-selection') {
       if (this.mode !== 'standard' || this.game.phase !== 'finished' || message.revision !== this.game.revision) {
         this.sendDiceError(peer, 'RESULT', '対戦が終了してから待機室へ戻れます。');
+        return;
+      }
+      if (this.returnedToGameSelection) {
+        peer.send({ type: 'game-selection-returned' });
+        return;
+      }
+      if (message.type === 'return-game-selection') {
+        this.cancelCountdown();
+        this.lobby = { ...this.lobby, startedPlayers: null };
+        for (const seat of this.participants) seat.ready = false;
+        this.selectedGame = null;
+        this.returnedToGameSelection = true;
+        this.publish();
         return;
       }
       if (this.started) {
