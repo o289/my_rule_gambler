@@ -208,9 +208,9 @@ async function verifyRoomAdmission(endpoint: string, pageUrl: URL) {
   });
   assert.equal(foreignOrigin.status, 403);
 
-  const create = async (name?: string) => {
+  const create = async (name?: string, gameSelection?: true) => {
     const response = await fetch(apiUrl, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }),
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, gameSelection }),
     });
     assert.equal(response.status, 201);
     const value: unknown = await response.json();
@@ -301,7 +301,7 @@ async function verifyRoomAdmission(endpoint: string, pageUrl: URL) {
       assert.equal((await fetch(oldRoom)).status, 404, 'dissolved room IDs are not implicitly recreated');
     }
 
-    const gameRoom = await create(`stg-${randomUUID().slice(0, 8)}-ready`);
+    const gameRoom = await create(`stg-${randomUUID().slice(0, 8)}-ready`, true);
     gameRoomPlayerA = new LobbyClient(lobbyBase.toString(), gameRoom.id);
     gameRoomPlayerB = new LobbyClient(lobbyBase.toString(), gameRoom.id);
     await Promise.all([gameRoomPlayerA.open(), gameRoomPlayerB.open()]);
@@ -311,6 +311,21 @@ async function verifyRoomAdmission(endpoint: string, pageUrl: URL) {
       gameRoomPlayerA.waitFor('welcome'), gameRoomPlayerB.waitFor('welcome'),
     ]);
     if (gameWelcomeA.type !== 'welcome' || gameWelcomeB.type !== 'welcome') throw new Error('Expected game room welcomes');
+    assert.equal(gameWelcomeA.state.selectedGame, null);
+    assert.equal(gameWelcomeB.state.selectedGame, null);
+    const gameHost = gameWelcomeA.state.hostId === gameWelcomeA.playerId ? gameRoomPlayerA : gameRoomPlayerB;
+    const gameGuest = gameHost === gameRoomPlayerA ? gameRoomPlayerB : gameRoomPlayerA;
+    gameGuest.send({ type: 'select-game', game: 'dice' });
+    const selectionDenied = await gameGuest.waitFor('error');
+    assert.ok(selectionDenied.type === 'error' && selectionDenied.code === 'GAME_SELECTION');
+    const beforeSelectionA = gameRoomPlayerA.messages.length;
+    const beforeSelectionB = gameRoomPlayerB.messages.length;
+    gameHost.send({ type: 'select-game', game: 'dice' });
+    const selected = await Promise.all([
+      gameRoomPlayerA.waitForPhase('waiting', beforeSelectionA),
+      gameRoomPlayerB.waitForPhase('waiting', beforeSelectionB),
+    ]);
+    assert.ok(selected.every(message => message.state.selectedGame === 'dice'));
     gameRoomPlayerA.send({ type: 'ready', ready: true });
     gameRoomPlayerB.send({ type: 'ready', ready: true });
     const countdown = await gameRoomPlayerA.waitForPhase('countdown');

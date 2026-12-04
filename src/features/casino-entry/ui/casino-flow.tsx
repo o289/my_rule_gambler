@@ -8,6 +8,7 @@ import { DEFAULT_GAME_RULES, STARTING_DICE_OPTIONS, VICTORY_POINT_OPTIONS } from
 import type { GameRules } from '../../../game/gambler/contracts/game-rules';
 import type { Admission, CasinoRoomTransport, ConnectionView } from './connection';
 import { CasinoDoors, DOOR_FALLBACK_MS, RoomDoor, ROOM_UNLOCK_MS } from './casino-doors';
+import { GameFloor } from './game-floor';
 import { RoomChooser } from './room-chooser';
 import type { RoomAction, RoomProblem, RoomRequest } from './room-chooser';
 import { casinoAssets, entranceGems } from './casino-assets';
@@ -20,8 +21,8 @@ import './casino.css';
 export type CasinoPhase =
   | 'LOADING' | 'READY_TO_ENTER' | 'DOOR_OPENING' | 'LOAD_ERROR' | 'RESTORING'
   | 'ROOM_SELECT' | 'ROOM_CONNECTING' | 'ROOM_UNLOCKING' | 'ROOM_OPENING' | 'ROOM_CLOSING'
-  | 'LOBBY_WAITING' | 'COUNTDOWN' | 'IN_GAME';
-type Scene = Exclude<CasinoPhase, 'LOBBY_WAITING' | 'COUNTDOWN' | 'IN_GAME'> | 'ENTERED';
+  | 'GAME_SELECT' | 'LOBBY_WAITING' | 'COUNTDOWN' | 'IN_GAME';
+type Scene = Exclude<CasinoPhase, 'GAME_SELECT' | 'LOBBY_WAITING' | 'COUNTDOWN' | 'IN_GAME'> | 'ENTERED';
 
 interface CasinoSound {
   unlock(): void;
@@ -414,13 +415,18 @@ export function CasinoFlow({ connection, audio, invitedRoom, onRoomChanged }: {
   const motion = scene === 'ROOM_UNLOCKING' ? 'unlocking' : scene === 'ROOM_OPENING' ? 'opening' : scene === 'ROOM_CLOSING' ? 'closing' : null;
   const roomView = motion === 'closing' ? departing : info;
   const showLobby = Boolean(roomView?.room && (entered || motion));
-  const phase: CasinoPhase = entered ? enteringGame ? 'IN_GAME' : deadline !== null ? 'COUNTDOWN' : 'LOBBY_WAITING' : scene;
+  const selectingGame = roomView?.lobby?.selectedGame === null && roomView.lobby.phase === 'waiting';
+  const phase: CasinoPhase = entered ? enteringGame ? 'IN_GAME' : selectingGame ? 'GAME_SELECT' : deadline !== null ? 'COUNTDOWN' : 'LOBBY_WAITING' : scene;
   const percent = Math.floor(progress.loaded * 100 / progress.total);
 
   return <div className="casino-flow" data-phase={phase}>
     {(opening || scene === 'ROOM_SELECT' || scene === 'ROOM_CONNECTING') &&
       <RoomChooser invitedRoom={invitedRoom} pending={roomPending} problem={roomProblem} blocked={opening} submit={openRoom} />}
-    {showLobby && roomView?.room && <VipLobby info={roomView} room={roomView.room} setReady={ready => connection.setReady(ready)}
+    {showLobby && roomView?.room && selectingGame && <GameFloor key={roomView.room.id}
+      room={<RoomIdentity roomId={roomView.room.id} disabled={!entered} />}
+      online={roomView.status === 'online'} canSelect={Boolean(roomView.playerId && roomView.playerId === roomView.lobby?.hostId)}
+      problem={roomView.problem} blocked={!entered} onSelect={game => connection.selectGame(game)} leave={leave} />}
+    {showLobby && roomView?.room && !selectingGame && <VipLobby info={roomView} room={roomView.room} setReady={ready => connection.setReady(ready)}
           setRules={(rules, revision) => connection.setRules(rules, revision)}
       leave={leave} blocked={!entered} deadline={deadline} enteringGame={enteringGame} />}
     {motion && <RoomDoor motion={motion} onComplete={finishDoor} />}

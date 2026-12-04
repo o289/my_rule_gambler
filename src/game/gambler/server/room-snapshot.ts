@@ -1,3 +1,4 @@
+import { GAMBLER_GAME_ID } from '../game-id';
 import { isRandomGoalLayout } from '../board/model/goal-layout';
 import type { RandomGoalLayout } from '../board/model/goal-layout';
 import type { CasinoRoomInfo, Seat } from '../contracts/casino-entry';
@@ -52,6 +53,7 @@ export interface RoomSnapshot {
   rollView: RollView | null;
   rules?: GameRules;
   rulesRevision?: number;
+  selectedGame?: typeof GAMBLER_GAME_ID | null;
   totalDice?: number;
   pendingRound?: { playerId: string; startAt: number } | null;
 }
@@ -143,6 +145,7 @@ function isRoomSnapshot(value: unknown, expectedInfo: CasinoRoomInfo): value is 
     || (value.rollView !== null && !rollView(value.rollView))
     || (value.rules !== undefined && !isGameRules(value.rules))
     || (value.rulesRevision !== undefined && !int(value.rulesRevision))
+    || (value.selectedGame !== undefined && value.selectedGame !== null && value.selectedGame !== GAMBLER_GAME_ID)
     || (value.totalDice !== undefined && !int(value.totalDice, 30, 102))
     || (value.pendingRound !== undefined && value.pendingRound !== null
       && (!record(value.pendingRound) || !string(value.pendingRound.playerId) || !finite(value.pendingRound.startAt)))) return false;

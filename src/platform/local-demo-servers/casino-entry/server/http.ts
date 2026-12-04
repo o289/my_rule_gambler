@@ -46,6 +46,7 @@ export async function startCasinoServer(options: HttpOptions) {
                 let roomId = randomBytes(4).toString('hex');
                 while (registry.get(roomId)) roomId = randomBytes(4).toString('hex');
                 room = registry.create({ id: roomId, name: message.name ?? roomId });
+                if (message.gameSelection) room?.requireGameSelection();
                 id = room?.connectLobby(roomPeer) ?? null;
               } else {
                 const existing = registry.get(message.room);
@@ -66,7 +67,7 @@ export async function startCasinoServer(options: HttpOptions) {
               registry.deleteIfEmpty(room.info.id);
               id = null;
               peer.close(1000, 'left room');
-            } else if (room && id && (message.type === 'ready' || message.type === 'clock' || message.type === 'set-rules')) {
+            } else if (room && id && (message.type === 'ready' || message.type === 'clock' || message.type === 'set-rules' || message.type === 'select-game')) {
               room.commandLobby(id, roomPeer, message);
             }
           },
