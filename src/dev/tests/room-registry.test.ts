@@ -880,6 +880,49 @@ test('500点に達すると対戦が終了し、各自で待機室に戻って�
     assert.equal(replay.state.phase, 'waiting', 'a connected player still viewing results keeps the next countdown from starting');
     room.exitLobby(visitor.welcome.playerId, visitor);
 
+    const selectionRoom = Room.restore(room.info, runtime, room.snapshot());
+    assert.ok(selectionRoom);
+    try {
+      const hostsLobby = new LobbyGuest();
+      const guestsDice = new DiceGuest();
+      const hostToken = lobby[0]!.welcome.token;
+      const guestToken = lobby[1]!.welcome.token;
+      selectionRoom.connectLobby(hostsLobby, hostToken);
+      selectionRoom.connectDice(guestsDice, { token: guestToken, boardLayoutVersion: 1 });
+      const request = readClientMessage({ type: 'return-game-selection', revision });
+      assert.ok(request?.type === 'return-game-selection');
+      assert.equal(readClientMessage({ type: 'return-game-selection', revision: -1 }), null);
+
+      selectionRoom.commandDice(ids[1]!, guestsDice, { ...request, revision: revision - 1 });
+      assert.equal(guestsDice.messages.at(-1)?.type, 'error');
+      assert.equal(hostsLobby.state.seats[0]?.ready, true);
+
+      selectionRoom.commandDice(ids[1]!, guestsDice, request);
+      assert.equal(guestsDice.messages.at(-1)?.type, 'game-selection-returned');
+      assert.equal(hostsLobby.state.selectedGame, null);
+      assert.equal(hostsLobby.state.phase, 'waiting');
+      assert.ok(hostsLobby.state.seats.every(seat => !seat.ready));
+
+      const resumedRoom = Room.restore(room.info, runtime, selectionRoom.snapshot());
+      assert.ok(resumedRoom);
+      try {
+        const oldResults = new DiceGuest();
+        assert.equal(resumedRoom.connectDice(oldResults, { token: guestToken, boardLayoutVersion: 1 }), null);
+        assert.deepEqual(oldResults.messages, [{ type: 'game-selection-returned' }]);
+        const host = new LobbyGuest();
+        const guest = new LobbyGuest();
+        resumedRoom.connectLobby(host, hostToken);
+        resumedRoom.connectLobby(guest, guestToken);
+        assert.equal(guest.welcome.playerId, ids[1]);
+        assert.equal(guest.state.selectedGame, null);
+        resumedRoom.commandLobby(ids[1]!, guest, { type: 'select-game', game: 'dice' });
+        assert.equal(guest.state.selectedGame, null);
+        resumedRoom.commandLobby(ids[0]!, host, { type: 'select-game', game: 'dice' });
+        assert.equal(guest.state.selectedGame, 'dice');
+        assert.ok(guest.state.seats.every(seat => !seat.ready));
+      } finally { resumedRoom.dispose(); }
+    } finally { selectionRoom.dispose(); }
+
     const otherDice = new DiceGuest();
     room.connectDice(otherDice, { boardLayoutVersion: 1, token: lobby[1]!.welcome.token });
     assert.deepEqual(latest(otherDice).match?.result, finished.match?.result, 'a player can reconnect to their result after the lobby reopens');

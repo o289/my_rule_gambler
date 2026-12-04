@@ -333,7 +333,8 @@ export class GameRoomObject {
   }
 
   private send(socket: WebSocket, message: LobbyServerMessage | DiceServerMessage, transient = false) {
-    if (!transient && (message.type === 'state' || message.type === 'welcome' || message.type === 'lobby-returned')) {
+    if (!transient && (message.type === 'state' || message.type === 'welcome'
+      || message.type === 'lobby-returned' || message.type === 'game-selection-returned')) {
       const snapshot = this.room?.snapshot();
       this.enqueuePersistence(async () => {
         await Promise.all([snapshot ? this.persistSnapshot(snapshot) : Promise.resolve(), this.updateAlarm()]);
@@ -425,7 +426,7 @@ export class GameRoomObject {
       clearTimeout(context.timeout);
       context.timeout = undefined;
       context.id = room.connectDice(context.peer, message) ?? '';
-      if (!context.id) context.socket.close(1008, 'join rejected');
+      if (!context.id) this.closeAfterCommit.set(context.socket, { code: 1008, reason: 'join rejected' });
       return;
     }
     if (message.type === 'join') return;

@@ -216,6 +216,9 @@ export class DiceConnection {
       case 'metrics':
         this.update({ metrics: message.metrics });
         break;
+      case 'game-selection-returned':
+        window.location.replace(`/?room=${encodeURIComponent(this.room)}`);
+        break;
       case 'lobby-returned':
         if (this.current.returningToLobby && this.current.game?.revision === message.revision) {
           window.location.replace(`/?room=${encodeURIComponent(this.room)}`);
@@ -275,10 +278,14 @@ export class DiceConnection {
     if (this.current.tray === rollId && this.current.roll?.id === rollId && this.current.roll.confirmed) this.update({ tray: null });
   }
 
-  returnToLobby(ready: boolean) {
+  returnToLobby(ready: boolean | 'game-selection') {
     const { game, status, returningToLobby } = this.current;
     if (status !== 'online' || returningToLobby || game?.phase !== 'finished') return;
-    if (this.send({ type: 'return-lobby', ready, revision: game.revision })) {
+    const revision = game.revision;
+    const message: ClientMessage = ready === 'game-selection'
+      ? { type: 'return-game-selection', revision }
+      : { type: 'return-lobby', ready, revision };
+    if (this.send(message)) {
       this.update({ returningToLobby: true, problem: '' });
     }
   }
