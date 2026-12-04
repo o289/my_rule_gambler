@@ -1,4 +1,7 @@
 import { GAMBLER_GAME_ID } from '../game-id';
+import { gameEnabled } from '../../../game-core/game-availability';
+import type { MatchCommand, MatchMessage } from '../../../game-core/match-protocol';
+import type { MatchData, ServerGames } from '../../../game-core/server-game';
 import { COUNTDOWN_MS, MAX_PLAYERS, MIN_PLAYERS } from '../contracts/casino-entry';
 import type { CasinoRoomInfo, LobbyState, Seat, ServerMessage as LobbyMessage } from '../contracts/casino-entry';
 import { DEFAULT_GAME_RULES, dicePerPlayer, totalStartingDice } from '../contracts/game-rules';
@@ -43,7 +46,7 @@ export interface LobbyPeer {
 
 export interface DicePeer {
   readonly protocol: 'dice';
-  send(message: DiceMessage, transient?: boolean): boolean;
+  send(message: DiceMessage | MatchMessage, transient?: boolean): boolean;
   close(code?: number, reason?: string): void;
 }
 
@@ -61,7 +64,12 @@ interface RollCheckpoint {
 }
 
 type LobbyCommand = Extract<import('../contracts/casino-entry').ClientMessage, { type: 'ready' | 'set-rules' | 'select-game' | 'clock' }>;
-type DiceCommand = Exclude<DiceClientMessage, { type: 'join' }>;
+type DiceCommand = Exclude<DiceClientMessage, { type: 'join' }> | MatchCommand;
+
+const legacyGames: ServerGames = {
+  enabledIds: gameEnabled(GAMBLER_GAME_ID) ? [GAMBLER_GAME_ID] : [],
+  resolve: () => undefined,
+};
 
 const ROUND_TRANSITION_DELAY_MS = 720;
 
@@ -73,8 +81,6 @@ interface ParticipantDetails {
 }
 
 export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDetails, RoomRuntime> {
-  static readonly gameId = GAMBLER_GAME_ID;
-
   private game: DiceGameState | null = null;
   private boardSeed: number | null = null;
   private boardLayout?: RandomGoalLayout;
@@ -88,6 +94,7 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
   private rules: GameRules = { ...DEFAULT_GAME_RULES };
   private rulesRevision = 0;
   private selectedGame: LobbyState['selectedGame'];
+  private registeredMatch: { id: string; state: MatchData } | null = null;
   private returnedToGameSelection = false;
   private pendingRound: PendingRound | null = null;
   private roundTimer: TimerHandle | null = null;
@@ -99,6 +106,7 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
   constructor(
     info: CasinoRoomInfo, runtime: RoomRuntime, options: RoomOptions,
     private readonly definition = gamblerRoomDefinition,
+    private readonly games: ServerGames = legacyGames,
   ) {
     super(info, runtime, options, {
       countdownMs: COUNTDOWN_MS,
@@ -133,6 +141,7 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
       rules: { ...this.rules },
       rulesRevision: this.rulesRevision,
       selectedGame: this.selectedGame,
+      registeredMatch: this.registeredMatch ? structuredClone(this.registeredMatch) : undefined,
       returnedToGameSelection: this.returnedToGameSelection,
       game: stableGame ? { ...stableGame, board: [...stableGame.board].map(([key, placement]) => [key, { ...placement }]) } : null,
       boardSeed: this.boardSeed,
@@ -152,10 +161,24 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
     };
   }
 
-  static restore(info: CasinoRoomInfo, runtime: RoomRuntime, value: unknown, definition = gamblerRoomDefinition) {
+  static restore(info: CasinoRoomInfo, runtime: RoomRuntime, value: unknown, definition = gamblerRoomDefinition, games: ServerGames = legacyGames) {
     const saved = definition.readRoomSnapshot(value, info);
     if (!saved) return null;
-    const room = new Room(info, runtime, { mode: 'standard' }, definition);
+    const selected = saved.selectedGame;
+    if (selected != null && selected !== GAMBLER_GAME_ID && !games.resolve(selected)) return null;
+    if (saved.lobby.startedPlayers && selected === null) return null;
+    if (saved.lobby.startedPlayers && selected != null && selected !== GAMBLER_GAME_ID
+      && saved.registeredMatch?.id !== selected) return null;
+    let registeredMatch: Room['registeredMatch'] = null;
+    if (saved.registeredMatch) {
+      const { id, state } = saved.registeredMatch;
+      if (!saved.lobby.startedPlayers || selected !== id || saved.game !== null) return null;
+      const restored = games.resolve(id)?.restore(state, saved.lobby.startedPlayers);
+      if (restored === undefined) return null;
+      registeredMatch = { id, state: restored };
+    }
+    const room = new Room(info, runtime, { mode: 'standard' }, definition, games);
+    room.registeredMatch = registeredMatch;
     const now = runtime.now();
     room.restoreParticipants(saved.participants.map(({ viewedRoll, seenRequests, ...participant }) => ({
       ...participant, details: { viewedRoll, seenRequests: new Set(seenRequests) },
@@ -198,7 +221,8 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
   }
 
   protected get canStartCountdown() {
-    return this.selectedGame !== null && (this.game?.phase !== 'finished' || !this.participants.some(participant => participant.peer?.protocol === 'dice'));
+    return this.selectedGame !== null && (this.selectedGame !== undefined || this.mode === 'preview' || this.games.enabledIds.includes(GAMBLER_GAME_ID))
+      && (this.game?.phase !== 'finished' || !this.participants.some(participant => participant.peer?.protocol === 'dice'));
   }
 
   protected onParticipantsPruned() {
@@ -207,7 +231,8 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
 
   private lobbyState(): LobbyState {
     const state = createLobbyState(this.lobbyParticipants(), this.lobby, this.runtime.now(), this.rules, this.rulesRevision);
-    return this.selectedGame === undefined ? state : { ...state, selectedGame: this.selectedGame };
+    return { ...state, ...(this.selectedGame === undefined ? {} : { selectedGame: this.selectedGame }),
+      availableGames: this.games.enabledIds };
   }
 
   private dicePlayers(): DiceGamePlayer[] {
@@ -276,6 +301,25 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
     const previous = this.game;
     if (previous && previous.phase !== 'finished') return;
     this.returnedToGameSelection = false;
+    const selected = this.selectedGame;
+    const registered = selected ? this.games.resolve(selected) : undefined;
+    const seats = this.lobby.startedPlayers ?? [];
+    if (this.mode === 'standard' && selected && registered) {
+      this.matchSeats = seats;
+      this.registeredMatch = { id: selected, state: registered.create(seats) };
+      this.game = null;
+      this.boardSeed = null;
+      this.boardLayout = undefined;
+      this.boardDefinition = null;
+      this.matchParticipants = null;
+      this.matchResult = null;
+      this.completedRows = [];
+      this.unusedDiceIds = [];
+      this.rollView = null;
+      this.rollCheckpoint = null;
+      return;
+    }
+    this.registeredMatch = null;
     this.boardSeed = this.nextBoardSeed();
     if (this.mode === 'standard') {
       this.matchSeats = this.lobby.startedPlayers ?? [];
@@ -378,6 +422,7 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
       if (!peer) continue;
       if (peer.protocol === 'lobby') peer.send({ type: 'state', state: lobbyState });
       else if (this.returnedToGameSelection) peer.send({ type: 'game-selection-returned' });
+      else if (this.registeredMatch) peer.send({ type: 'match-state', game: this.registeredMatch.id, state: this.registeredMatch.state });
       else if (diceState) peer.send({ type: 'state', state: diceState, roll: this.rollView, match: this.matchState(),
         ...(settlement ? { settlement } : {}) });
     }
@@ -410,12 +455,13 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
   }
 
   connectDice(peer: DicePeer, options: { token?: string; game?: string; dev?: boolean; boardLayoutVersion?: 1 }) {
-    if (options.game !== undefined && options.game !== Room.gameId) {
+    const matchGame = this.registeredMatch?.id ?? GAMBLER_GAME_ID;
+    if ((options.game ?? GAMBLER_GAME_ID) !== matchGame) {
       this.sendDiceError(peer, 'GAME', 'このルームで選択されたゲームと一致しません。');
       return null;
     }
     if (this.mode === 'standard') {
-      if (!this.game || (!this.started && this.game.phase !== 'finished')) {
+      if (!this.registeredMatch && (!this.game || (!this.started && this.game.phase !== 'finished'))) {
         peer.send({ type: 'error', code: 'NOT_STARTED', message: '対戦はまだ始まっていません。' });
         return null;
       }
@@ -444,6 +490,11 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
     }
     const participant = joined.participant;
     joined.previous?.close(4001, 'session replaced');
+    if (this.registeredMatch) {
+      peer.send({ type: 'match-welcome', playerId: participant.id, game: matchGame, state: this.registeredMatch.state });
+      this.publish();
+      return participant.id;
+    }
     if (!this.game) return null;
     if (!this.started && this.game.phase === 'finished') this.cancelCountdown();
     if (this.mode === 'preview' && !this.game.turnId) this.game = setFirstTurn(this.game, participant.id);
@@ -467,17 +518,18 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
     }
     if (message.type === 'select-game') {
       if (this.selectedGame !== null || this.started || this.lobby.startAt !== null
-        || this.lobbyState().hostId !== playerId || message.game !== Room.gameId) {
+        || this.lobbyState().hostId !== playerId || !this.games.enabledIds.includes(message.game)) {
         peer.send({ type: 'error', code: 'GAME_SELECTION', message: 'ホストは選択画面から利用できるゲームを選んでください。' });
         return;
       }
-      this.selectedGame = Room.gameId;
+      this.selectedGame = message.game;
       this.publish();
       return;
     }
     if (message.type === 'set-rules') {
       const hostId = this.lobbyState().hostId;
-      if (this.started || this.lobby.startAt !== null || playerId !== hostId
+      if ((this.selectedGame ?? GAMBLER_GAME_ID) !== GAMBLER_GAME_ID
+        || this.started || this.lobby.startAt !== null || playerId !== hostId
         || message.rulesRevision !== this.rulesRevision) {
         peer.send({ type: 'error', code: 'RULES_LOCKED', message: '現在の状態ではルールを変更できません。' });
         return;
@@ -518,7 +570,18 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
 
   commandDice(playerId: string, peer: DicePeer, message: DiceCommand) {
     const participant = this.participants.find(item => item.id === playerId && item.peer === peer);
-    if (!participant || !this.game || !this.boardDefinition) return;
+    if (!participant) return;
+    if (message.type === 'match-command') {
+      if (!this.registeredMatch || !this.started) return;
+      const { id, state } = this.registeredMatch;
+      const updated = this.games.resolve(id)?.command(state, playerId, message.command);
+      if (updated !== undefined) {
+        this.registeredMatch = { id, state: updated };
+        this.publish();
+      }
+      return;
+    }
+    if (!this.game || !this.boardDefinition) return;
     if (message.type === 'return-lobby' || message.type === 'return-game-selection') {
       if (this.mode !== 'standard' || this.game.phase !== 'finished' || message.revision !== this.game.revision) {
         this.sendDiceError(peer, 'RESULT', '対戦が終了してから待機室へ戻れます。');

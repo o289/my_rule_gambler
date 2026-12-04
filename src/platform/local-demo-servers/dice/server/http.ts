@@ -1,7 +1,9 @@
-import { serverRoom } from '../../../server/games';
+import { serverGames } from '../../../server/games';
 import { once } from 'node:events';
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
+import { readMatchCommand } from '../../../../game-core/match-protocol';
+import type { MatchCommand, MatchMessage } from '../../../../game-core/match-protocol';
 import { readClientMessage } from '../../../../game/gambler/contracts/dice';
 import type { ClientMessage, ServerMessage } from '../../../../game/gambler/contracts/dice';
 import { initPhysics } from './rapier-runtime';
@@ -15,17 +17,17 @@ export interface HttpOptions { port: number; allowDev: boolean; registry?: RoomR
 export async function startDiceServer(options: HttpOptions) {
   await initPhysics();
   const ownsRegistry = !options.registry;
-  const registry = options.registry ?? new RoomRegistry(createNodeRoomRuntime({ allowPreviewDev: options.allowDev }), options.countdownMs, serverRoom);
+  const registry = options.registry ?? new RoomRegistry(createNodeRoomRuntime({ allowPreviewDev: options.allowDev }), options.countdownMs, serverGames);
   const app = new Hono();
   app.get('/health', context => context.json({ ready: true }));
 
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: options.port });
-  const transport = startWebSocketTransport<ClientMessage, ServerMessage>(
+  const transport = startWebSocketTransport<ClientMessage | MatchCommand, ServerMessage | MatchMessage>(
     listener => server.on('upgrade', listener),
     listener => server.off('upgrade', listener),
     {
       originFallbackPort: '5178',
-      decodeMessage: readClientMessage,
+      decodeMessage: value => readClientMessage(value) ?? readMatchCommand(value),
       inputError: { type: 'error', code: 'INPUT', message: '操作の形式を確認してください。' },
       onMaintenance() {
         registry.prune(Date.now());
@@ -37,7 +39,7 @@ export async function startDiceServer(options: HttpOptions) {
         return {
           onMessage(message) {
             if (message.type === 'join' && !room) {
-              if (message.game !== undefined && message.game !== serverRoom.gameId) {
+              if (message.game !== undefined && !registry.hasGame(message.game)) {
                 peer.send({ type: 'error', code: 'GAME', message: 'このルームで選択されたゲームと一致しません。' });
                 peer.close(1008, 'game mismatch');
                 return;

@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
+import { readMatchMessage } from '../../game-core/match-protocol';
 import { parseRoomId, parseRoomName, readServerMessage as readLobbyServerMessage } from '../../game/gambler/contracts/casino-entry';
 import type { ServerMessage as LobbyServerMessage } from '../../game/gambler/contracts/casino-entry';
 import { readServerMessage as readDiceServerMessage } from '../../game/gambler/contracts/dice';
@@ -580,5 +581,70 @@ test('STGのダイス検証用サーバーは別々の部屋の2クライアン�
   } finally {
     await Promise.all(clients.map(client => client.close()));
     await worker?.stop();
+  }
+});
+
+test('ローカルCloudflareで登録済みの別ゲームを同じ部屋から開始し、再接続できる', { timeout: 30_000 }, async () => {
+  const worker = await unstableDev('src/dev/tests/fixtures/registered-game-worker.ts', {
+    config: 'wrangler.jsonc', env: 'stg', ip: '127.0.0.1', port: 0,
+    local: true, inspect: false, persist: false, logLevel: 'error',
+  });
+  const sockets: WebSocket[] = [];
+  const lobbies: LobbyClient[] = [];
+  try {
+    const response = await fetch(`http://127.0.0.1:${worker.port}/api/rooms`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ gameSelection: true }),
+    });
+    assert.equal(response.status, 201);
+    const created: unknown = await response.json();
+    assert.ok(created && typeof created === 'object' && 'id' in created && typeof created.id === 'string');
+    const room = created.id;
+    const host = new LobbyClient(`ws://127.0.0.1:${worker.port}/casino-ws`, room);
+    const guest = new LobbyClient(`ws://127.0.0.1:${worker.port}/casino-ws`, room);
+    lobbies.push(host, guest);
+    await Promise.all(lobbies.map(peer => peer.open()));
+    host.send({ type: 'join', room });
+    const first = await host.waitFor('welcome');
+    assert.ok(first.type === 'welcome');
+    guest.send({ type: 'join', room });
+    const second = await guest.waitFor('welcome');
+    assert.ok(second.type === 'welcome');
+    assert.deepEqual(second.state.availableGames, ['dice', 'counter']);
+    host.send({ type: 'select-game', game: 'counter' });
+    const deadline = Date.now() + 3000;
+    while (!guest.messages.some(message => message.type === 'state' && message.state.selectedGame === 'counter')
+      && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.ok(guest.messages.some(message => message.type === 'state' && message.state.selectedGame === 'counter'));
+
+    for (const peer of lobbies) peer.send({ type: 'ready', ready: true });
+    const started = await guest.waitForPhase('started');
+    assert.equal(started.state.selectedGame, 'counter');
+
+    async function connect(token: string) {
+      const socket = new WebSocket(`ws://127.0.0.1:${worker.port}/dice-ws?room=${room}`);
+      sockets.push(socket);
+      await once(socket, 'open');
+      const answer = once(socket, 'message');
+      socket.send(JSON.stringify({ type: 'join', game: 'counter', room, token }));
+      const [data] = await answer;
+      return { socket, welcome: readMatchMessage(JSON.parse(data.toString())) };
+    }
+
+    const match = await connect(first.token);
+    assert.deepEqual(match.welcome, { type: 'match-welcome', game: 'counter', playerId: first.playerId, state: 0 });
+    const viewer = await connect(second.token);
+    assert.deepEqual(viewer.welcome, { type: 'match-welcome', game: 'counter', playerId: second.playerId, state: 0 });
+    const changed = new Promise<void>(resolve => viewer.socket.on('message', data => {
+      const message = readMatchMessage(JSON.parse(data.toString()));
+      if (message?.type === 'match-state' && message.state === 1) resolve();
+    }));
+    match.socket.send(JSON.stringify({ type: 'match-command', command: 'increment' }));
+    await changed;
+    const resumed = await connect(second.token);
+    assert.deepEqual(resumed.welcome, { type: 'match-welcome', game: 'counter', playerId: second.playerId, state: 1 });
+  } finally {
+    for (const lobby of lobbies) lobby.close();
+    for (const socket of sockets) socket.terminate();
+    await worker.stop();
   }
 });

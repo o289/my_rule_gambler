@@ -1,4 +1,5 @@
-import { serverRoom } from '../server/games';
+import type { ServerGames } from '../../game-core/server-game';
+import { serverGames } from '../server/games';
 import { RoomRegistry } from '../../game/gambler/server/room-registry';
 import { createNodeRoomRuntime } from './dice/server/room-runtime';
 import { startDiceServer } from './dice/server/http';
@@ -9,8 +10,9 @@ export async function startLocalDemoServers(options: {
   casinoPort: number;
   allowDev: boolean;
   countdownMs?: number;
+  games?: ServerGames;
 }) {
-  const registry = new RoomRegistry(createNodeRoomRuntime({ allowPreviewDev: options.allowDev }), options.countdownMs, serverRoom);
+  const registry = new RoomRegistry(createNodeRoomRuntime({ allowPreviewDev: options.allowDev }), options.countdownMs, options.games ?? serverGames);
   let dice: Awaited<ReturnType<typeof startDiceServer>> | null = null;
   let casino: Awaited<ReturnType<typeof startCasinoServer>> | null = null;
   try {

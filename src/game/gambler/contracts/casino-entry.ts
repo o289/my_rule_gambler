@@ -1,4 +1,4 @@
-import { GAMBLER_GAME_ID } from '../game-id';
+import { isGameId } from '../../../game-core/server-game';
 import { isGameRules } from './game-rules';
 import type { GameRules } from './game-rules';
 
@@ -21,7 +21,8 @@ export interface LobbyState {
   serverTime: number;
   rules: GameRules;
   rulesRevision: number;
-  selectedGame?: typeof GAMBLER_GAME_ID | null;
+  selectedGame?: string | null;
+  availableGames?: readonly string[];
 }
 
 export type ClientMessage =
@@ -86,7 +87,7 @@ export function readClientMessage(value: unknown): ClientMessage | null {
       ? { type: 'ready', ready: value.ready, rulesRevision: value.rulesRevision ?? 0 } : null;
     case 'set-rules': return isGameRules(value.rules) && int(value.rulesRevision)
       ? { type: 'set-rules', rules: value.rules, rulesRevision: value.rulesRevision } : null;
-    case 'select-game': return id(value.game) ? { type: 'select-game', game: value.game } : null;
+    case 'select-game': return isGameId(value.game) ? { type: 'select-game', game: value.game } : null;
     case 'leave': return { type: 'leave' };
     case 'clock': return int(value.sentAt) ? { type: 'clock', sentAt: value.sentAt } : null;
     default: return null;
@@ -104,7 +105,8 @@ function lobbyState(value: unknown): value is LobbyState {
       && value.startedPlayers.length <= MAX_PLAYERS && value.startedPlayers.every(seat))
     && (value.hostId === null || id(value.hostId)) && int(value.serverTime)
     && isGameRules(value.rules) && int(value.rulesRevision)
-    && (value.selectedGame === undefined || value.selectedGame === null || value.selectedGame === GAMBLER_GAME_ID)
+    && (value.selectedGame === undefined || value.selectedGame === null || isGameId(value.selectedGame))
+    && (value.availableGames === undefined || Array.isArray(value.availableGames) && value.availableGames.every(isGameId))
     && (value.phase === 'countdown' ? int(value.startAt) && value.startedPlayers === null
       : value.phase === 'waiting' ? value.startAt === null && value.startedPlayers === null
         : value.phase === 'started' && value.startAt === null && value.startedPlayers !== null);

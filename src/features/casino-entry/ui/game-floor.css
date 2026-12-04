@@ -156,3 +156,28 @@ button.game-floor-marker:not(:disabled):hover { background: #345941; }
   outline: 3px solid #f6d996;
   outline-offset: 3px;
 }
+
+.game-floor-extra-tables {
+  position: absolute;
+  z-index: 1;
+  inset: auto 1rem 1rem;
+  display: flex;
+  justify-content: safe center;
+  gap: .5rem;
+  overflow-x: auto;
+  padding: .25rem;
+}
+
+.game-floor-extra {
+  flex: none;
+  min-height: 44px;
+  padding: .35rem .65rem;
+  border: 1px solid #ae8951;
+  border-radius: .45rem;
+  color: #f5dfb2;
+  background: #244335;
+  font-weight: 700;
+}
+
+.game-floor-extra:disabled { background: #171c16; }
+.game-floor-extra small { display: block; }
