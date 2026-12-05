@@ -23,7 +23,7 @@ export interface ServerGame {
     advance(state: MatchData, now: number): MatchData;
   };
   // Only the projected state may leave the server.
-  view(state: MatchData, playerId: string): MatchData;
+  view(state: MatchData, playerId: string, now?: number): MatchData;
   create(seats: readonly MatchSeat[], now: number): MatchData;
   restore(data: unknown, seats: readonly MatchSeat[]): MatchData | undefined;
   command(state: MatchData, playerId: string, command: unknown, now: number): MatchData | undefined;

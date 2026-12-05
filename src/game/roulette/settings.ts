@@ -7,6 +7,7 @@ export const rouletteSettings = {
   cameraMs: 2_000,
   chipMs: 1_000,
   spinMs: 22_000,
+  landingMs: 1_000,
   settlementMs: 2_000,
   bigWinMs: 5_000,
   expulsionMs: 3_000,

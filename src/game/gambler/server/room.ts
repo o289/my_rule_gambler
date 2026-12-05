@@ -492,7 +492,7 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
       else if (this.returnedToGameSelection) peer.send({ type: 'game-selection-returned' });
       else if (this.registeredMatch) {
         const match = this.registeredMatch;
-        peer.send({ type: 'match-state', game: match.id, state: match.definition.view(match.state, participant.id) });
+        peer.send({ type: 'match-state', game: match.id, state: match.definition.view(match.state, participant.id, this.runtime.now()) });
       }
       else if (diceState) peer.send({ type: 'state', state: diceState, roll: this.rollView, match: this.matchState(),
         ...(settlement ? { settlement } : {}) });
@@ -566,7 +566,7 @@ export class Room extends RoomLifecycle<CasinoRoomInfo, RoomPeer, ParticipantDet
     if (this.registeredMatch) {
       const match = this.registeredMatch;
       peer.send({ type: 'match-welcome', playerId: participant.id, game: matchGame,
-        state: match.definition.view(match.state, participant.id) });
+        state: match.definition.view(match.state, participant.id, this.runtime.now()) });
       this.publish();
       return participant.id;
     }

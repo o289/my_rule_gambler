@@ -1,7 +1,7 @@
 import type { Bet } from './bets';
 
 export type Role = 'citizen' | 'wolf' | 'dealer';
-export type Phase = 'betting' | 'dealer' | 'spinning' | 'settlement' | 'discussion' | 'voting' | 'expulsion' | 'finished';
+export type Phase = 'betting' | 'dealer' | 'spinning' | 'landing' | 'settlement' | 'discussion' | 'voting' | 'expulsion' | 'finished';
 export type Winner = 'citizens' | 'wolves';
 export type ExitReason = 'bankrupt' | 'accusation' | 'vote';
 
