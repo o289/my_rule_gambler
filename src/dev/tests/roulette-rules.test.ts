@@ -22,7 +22,8 @@ function advance(state: RouletteState, random = zero) {
   return next;
 }
 function command(state: RouletteState, id: string, payload: object, random = zero) {
-  return applyCommand(state, id, { turn: state.turn, ...payload }, state.phaseStartedAt, random);
+  const now = state.phaseStartedAt + (state.phase === 'dealer' ? settings.cameraMs : 0);
+  return applyCommand(state, id, { turn: state.turn, ...payload }, now, random);
 }
 function accept(state: RouletteState, id: string, payload: object) {
   const next = command(state, id, payload);
@@ -95,12 +96,17 @@ test('出目・役職・投票を必要な相手と時点にだけ配信し、�
   state = accept(state, 'p2', {type:'set-bet', position:bet, coins:100});
   state = advance(state);
   assert.equal(command(state, 'p0', {type:'set-pocket', pocket:36}), undefined);
+  assert.equal(applyCommand(state, 'p1', {type:'set-pocket', pocket:36, turn:state.turn}, state.phaseStartedAt, zero), undefined);
   state = accept(state, 'p1', {type:'set-pocket', pocket:36});
   assert.equal(state.deadline, state.phaseStartedAt + settings.spinMs);
   const visible = JSON.stringify(definition.view(state,'p2'));
   assert.equal(projectRoulette(state,'p2').outcome, null);
   assert.doesNotMatch(visible, /"spin":|"rigged":|"ballots":/);
-  const settled = advance(state);
+  const landing = advance(state);
+  assert.equal(projectRoulette(landing, 'p2').outcome, 36);
+  assert.equal(landing.deadline, landing.phaseStartedAt + settings.landingMs);
+  assert.equal(landing.history.length, 0);
+  const settled = advance(landing);
   assert.equal(projectRoulette(settled,'p2').outcome, 36);
   assert.equal(settled.history[0]?.ledger.find(entry => entry.id === 'p2')?.net, '3500');
   assert.equal(settled.deadline, settled.phaseStartedAt + settings.bigWinMs);
@@ -119,7 +125,7 @@ test('出目・役職・投票を必要な相手と時点にだけ配信し、�
 
 function voting(count: number) {
   let state = createRoulette(seats(count), 0, zero);
-  for (let i = 0; i < 5; i += 1) state = advance(state);
+  for (let i = 0; i < 6; i += 1) state = advance(state);
   assert.equal(state.phase, 'voting');
   return state;
 }
@@ -155,7 +161,7 @@ test('破産の同時成立では市民を優先し、20ターン目の順位で
   let state = createRoulette(seats(4),0,zero);
   const bet = position('straight', 36);
   for (const id of ['p0','p2']) state = accept(state,id,{type:'set-bet',position:bet,coins:'all-in'});
-  state = advance(advance(advance(state)));
+  state = advance(advance(advance(advance(state))));
   assert.equal(state.winner,'citizens');
   assert.deepEqual(state.history[0]?.expelled.map(entry => entry.id), ['p0','p2']);
 

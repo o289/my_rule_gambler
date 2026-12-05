@@ -120,7 +120,7 @@ export function applyCommand(state: RouletteState, playerId: string, input: unkn
     const edited = betCommand(player, command);
     if (edited) return { ...state, players: state.players.map(item => item === player ? edited : item) };
   }
-  if (state.phase === 'dealer' && player.role === 'dealer') {
+  if (state.phase === 'dealer' && player.role === 'dealer' && now >= state.phaseStartedAt + settings.cameraMs) {
     if (command.type === 'normal-spin') return beginSpin(state, { pocket: pick(pockets, random), rigged: false }, now);
     if (command.type === 'set-pocket') return beginSpin(state, { pocket: command.pocket, rigged: true }, now);
   }
@@ -182,7 +182,8 @@ export function advanceRoulette(state: RouletteState, now: number, random: Rando
     case 'dealer':
       return beginSpin(state, state.players.some(player => player.role === 'dealer')
         ? { pocket: pick(pockets, random), rigged: false } : npcSpin(state.players, random), now);
-    case 'spinning': {
+    case 'spinning': return phase(state, 'landing', now, settings.landingMs);
+    case 'landing': {
       if (!state.spin) throw new Error('Missing wheel outcome.');
       const { pocket } = state.spin;
       const { players, ledger } = settle(state.players, pocket);

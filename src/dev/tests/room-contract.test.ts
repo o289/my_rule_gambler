@@ -240,6 +240,10 @@ test('ルーレットの出目は締切後に全員へ同時公開し、再接�
   assert.ok(callback);
   f.advance(rouletteSettings.spinMs);
   callback();
+  assert.match(JSON.stringify(returning.messages.at(-1)?.state), /"phase":"landing"/);
+  assert.match(JSON.stringify(returning.messages.at(-1)?.state), /"outcome":0/);
+  assert.match(JSON.stringify(returning.messages.at(-1)?.state), /"history":\[\]/);
+  f.advance(rouletteSettings.landingMs);
   const late = new Match();
   restored.connectDice(late, { token: guests[0]?.welcome.token, game: 'roulette' });
   for (const peer of [returning, late]) {

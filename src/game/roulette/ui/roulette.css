@@ -1,0 +1,131 @@
+.roulette {
+  --ink: #f4e6ca;
+  --muted: #b9af9c;
+  --gold: #d7b670;
+  --line: #62543a;
+  color-scheme: dark;
+  min-height: 100dvh;
+  padding: clamp(1rem, 3vw, 2.5rem) max(1rem, calc((100vw - 1440px) / 2));
+  background: radial-gradient(ellipse at 40% 0%, #253b30 0%, #181b17 48%, #111310 100%);
+  color: var(--ink);
+  font: 0.95rem/1.55 system-ui, sans-serif;
+}
+.roulette *, .roulette *::before, .roulette *::after { box-sizing: border-box; }
+.roulette h1, .roulette h2, .roulette p { margin: 0; }
+.roulette h1, .roulette h2 { font-family: "Yu Mincho", Georgia, serif; letter-spacing: 0.035em; }
+.roulette h1 { font-size: clamp(1.55rem, 3.3vw, 3rem); }
+.roulette h2 { font-size: 1.17rem; }
+.roulette a { color: var(--gold); text-underline-offset: 0.24em; }
+.roulette button, .roulette select, .roulette input {
+  appearance: auto;
+  min-height: 2.55rem;
+  padding: 0.48rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.38rem;
+  font: inherit;
+  color: var(--ink);
+  background: #201f18;
+}
+.roulette button { cursor: pointer; }
+.roulette button:not(:disabled):hover, .roulette button[aria-pressed="true"] { border-color: #f0ce84; background-color: #5b462a; }
+.roulette :focus-visible { outline: 2px solid #ffe093; outline-offset: 2px; }
+.roulette button:disabled { opacity: 0.48; cursor: default; }
+.roulette .roulette-primary { background: #c5a263; color: #211b13; border-color: #eac780; font-weight: 750; }
+.roulette .roulette-primary:not(:disabled):hover { background: #edc987; color: #211b13; }
+.roulette label { display: grid; gap: 0.24rem; color: var(--muted); font-size: 0.83rem; }
+.roulette-header, .roulette-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem 1.1rem;
+  flex-wrap: wrap;
+}
+.roulette-header { padding: 0.5rem 0 0.95rem; border-bottom: 1px solid var(--line); margin-bottom: 1rem; }
+.roulette-header h1 span { color: var(--gold); }
+.roulette-phase { display: flex; align-items: baseline; gap: 0.6rem 1.1rem; flex-wrap: wrap; }
+.roulette-phase span { color: var(--muted); }
+.roulette-phase output { color: #f2ce82; font-variant-numeric: tabular-nums; min-width: 4em; text-align: right; }
+.roulette-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 26%); gap: 1rem; }
+.roulette-table, .roulette-side { display: grid; align-content: start; min-width: 0; gap: 0.9rem; }
+.roulette-card, .roulette-scene, .roulette-notice {
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: #1c221c;
+}
+.roulette-card, .roulette-notice { padding: clamp(0.7rem, 1.6vw, 1.2rem); }
+.roulette > .roulette-notice { margin-bottom: 0.7rem; }
+.roulette-card h2 + p { margin-top: 0.35rem; color: var(--muted); }
+.roulette-scene {
+  position: relative;
+  overflow: hidden;
+  min-height: 240px;
+  height: clamp(260px, 34vw, 510px);
+  background: radial-gradient(ellipse, #25553e, #111713 69%);
+}
+.roulette-canvas { position: absolute; inset: 0; }
+.roulette-canvas canvas { display: block; width: 100%; height: 100%; }
+.roulette-scene-status { position: absolute; top: 45%; width: 100%; text-align: center; }
+.roulette-wheel-result {
+  position: absolute;
+  top: 0.8rem;
+  left: 0.9rem;
+  width: 2.65rem;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: #17241e;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  font: bold 1.35rem Georgia, serif;
+}
+.roulette-roster ul { padding: 0; margin: 0.4rem 0; list-style: none; }
+.roulette-roster > ul > li { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem; padding: 0.45rem 0; border-bottom: 1px solid #3c4235; }
+.roulette-roster li[data-you="true"] strong { color: var(--gold); }
+.roulette-roster small, .roulette-history small, .roulette-role span, .roulette-section-head span { color: var(--muted); }
+.roulette-roster details { grid-column: 1 / -1; font-size: 0.82rem; }
+.roulette-roster details li { margin-left: 0.75rem; }
+.roulette-role { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.42rem 0.6rem; margin-top: 0.78rem; }
+.roulette-role strong { color: #f4d289; }
+.roulette-history details { border-top: 1px solid #414336; padding: 0.5rem 0; }
+.roulette-history h2 { margin-bottom: 0.5rem; }
+.roulette-history summary, .roulette-roster summary { cursor: pointer; padding-block: 0.2rem; }
+.roulette-history summary b { margin-inline: 0.4rem; padding: 0.1rem 0.4rem; border-radius: 0.27rem; }
+.roulette-ledger { display: grid; gap: 0.44rem; padding: 0.5rem 0.2rem; }
+.roulette-ledger div { display: grid; grid-template-columns: 1fr auto; column-gap: 0.5rem; }
+.roulette-ledger small, .roulette-ledger div span:last-of-type { grid-column: 1 / -1; }
+.roulette .gain { color: #eed088; }
+.roulette .loss { color: #f4a28e; }
+.roulette-number-board { margin-block: 0.75rem; display: grid; grid-template: repeat(3, 1fr) / 1.2fr repeat(12, 1fr); gap: 0.16rem; }
+.roulette-number-board button { min-width: 0; min-height: 2rem; line-height: 1; padding: 0.34rem 0; font-size: clamp(0.67rem, 1.4vw, 1rem); }
+.roulette [data-color="green"] { background: #155741; }
+.roulette [data-color="red"] { background: #722726; }
+.roulette [data-color="black"] { background: #242923; }
+.roulette-number-board .roulette-zero { grid-row: span 3; }
+.roulette-bet-controls, .roulette-inline { display: flex; gap: 0.48rem; align-items: end; flex-wrap: wrap; }
+.roulette-inline { margin-top: 0.7rem; }
+.roulette-bet-controls input { width: min(8rem, 30vw); }
+.roulette-bet-controls select { max-width: 100%; }
+.roulette-bet-total { margin-top: 0.8rem; }
+.roulette-bet-total p { color: var(--muted); font-size: 0.87rem; }
+.roulette-result { text-align: center; padding: 0.9rem; border: 1px solid var(--gold); border-radius: 0.55rem; background: #272418; }
+.roulette-result p { color: var(--gold); }
+.roulette-result h2 { font-size: clamp(1.3rem, 4vw, 2.1rem); }
+.roulette-result.victory, .roulette-result.big-win {
+  color: #fff3c8;
+  background: radial-gradient(ellipse at center, #634929, #272418 78%);
+  animation: roulette-glow 1s ease both;
+}
+.roulette-result.expulsion { background: #3a2725; }
+.roulette-dividends { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem 1rem; }
+.roulette-loading { display: grid; align-content: center; justify-items: center; gap: 0.6rem; }
+@keyframes roulette-glow { from { box-shadow: inset 0 0 0 #b88636; } 50% { box-shadow: inset 0 0 3rem #ad7523; } to { box-shadow: inset 0 0 1rem #8a6127; } }
+@media (max-width: 850px) {
+  .roulette-layout { grid-template-columns: minmax(0, 1fr); }
+  .roulette-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 530px) {
+  .roulette-side { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .roulette-result.victory, .roulette-result.big-win { animation: none; }
+}

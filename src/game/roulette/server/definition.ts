@@ -5,18 +5,19 @@ import { advanceRoulette, applyCommand, createRoulette, eligible, serverRandom }
 import type { Random } from './rules';
 import { readSnapshot } from './snapshot';
 
-export function projectRoulette(state: RouletteState, viewer: string) {
+export function projectRoulette(state: RouletteState, viewer: string, now = Date.now()) {
   const self = state.players.find(player => player.id === viewer);
   const active = self && eligible(self);
   const ranking = state.players.filter(eligible).map(player => BigInt(player.balance ?? '0'))
     .sort((left, right) => left > right ? -1 : left < right ? 1 : 0);
   return {
+    serverTime: now,
     phase: state.phase,
     turn: state.turn,
     phaseStartedAt: state.phaseStartedAt,
     deadline: state.deadline,
     winner: state.winner,
-    outcome: state.history.find(record => record.turn === state.turn)?.pocket ?? null,
+    outcome: state.phase === 'landing' ? state.spin?.pocket ?? null : state.history.find(record => record.turn === state.turn)?.pocket ?? null,
     history: state.history.map(record => ({
       ...record,
       expelled: record.expelled.map(({ id, role }) => ({ id, role })),
@@ -51,9 +52,9 @@ export function makeRouletteGame(random: Random = serverRandom): ServerGame {
     players: { min: 3, max: 8 },
     create: (seats, now) => createRoulette(seats, now, random),
     restore: (state, seats) => readSnapshot(state, seats),
-    view(state, viewer) {
+    view(state, viewer, now) {
       const room = readSnapshot(state);
-      return room ? projectRoulette(room, viewer) : null;
+      return room ? projectRoulette(room, viewer, now) : null;
     },
     command(state, playerId, command, now) {
       const room = readSnapshot(state);

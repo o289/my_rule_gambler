@@ -7,7 +7,7 @@ import { rouletteSettings as settings } from '../settings';
 function isRole(value: unknown): value is Role { return value === 'wolf' || value === 'citizen' || value === 'dealer'; }
 function isReason(value: unknown): value is ExitReason { return value === 'accusation' || value === 'bankrupt' || value === 'vote'; }
 function isPhase(value: unknown): value is Phase {
-  return value === 'betting' || value === 'dealer' || value === 'spinning' || value === 'settlement'
+  return value === 'betting' || value === 'dealer' || value === 'spinning' || value === 'landing' || value === 'settlement'
     || value === 'discussion' || value === 'voting' || value === 'expulsion' || value === 'finished';
 }
 function uint(value: unknown): value is number {
@@ -92,7 +92,7 @@ export function readSnapshot(value: unknown, seats?: readonly MatchSeat[]): Roul
   })) return undefined;
   if (ballots.length && value.phase !== 'voting' && !pastVoting) return undefined;
 
-  const beforeSettlement = value.phase === 'betting' || value.phase === 'dealer' || value.phase === 'spinning';
+  const beforeSettlement = value.phase === 'betting' || value.phase === 'dealer' || value.phase === 'spinning' || value.phase === 'landing';
   if (history.length !== value.turn - (beforeSettlement ? 1 : 0)) return undefined;
   const seenExits = new Set<string>();
   for (const [index, record] of history.entries()) {
