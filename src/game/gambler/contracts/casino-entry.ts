@@ -1,9 +1,9 @@
-import { isGameId } from '../../../game-core/server-game';
+import { COMMON_LOBBY_CAPACITY, isGameId } from '../../../game-core/server-game';
 import { isGameRules } from './game-rules';
 import type { GameRules } from './game-rules';
 
 export const MIN_PLAYERS = 2;
-export const MAX_PLAYERS = 6;
+export const MAX_PLAYERS = COMMON_LOBBY_CAPACITY;
 export const COUNTDOWN_MS = 3000;
 export const ROOM_NAME_MAX = 32;
 export const ROOM_ID_MAX = 32;
@@ -23,6 +23,7 @@ export interface LobbyState {
   rulesRevision: number;
   selectedGame?: string | null;
   availableGames?: readonly string[];
+  selectableGames?: readonly string[];
 }
 
 export type ClientMessage =
@@ -107,6 +108,7 @@ function lobbyState(value: unknown): value is LobbyState {
     && isGameRules(value.rules) && int(value.rulesRevision)
     && (value.selectedGame === undefined || value.selectedGame === null || isGameId(value.selectedGame))
     && (value.availableGames === undefined || Array.isArray(value.availableGames) && value.availableGames.every(isGameId))
+    && (value.selectableGames === undefined || Array.isArray(value.selectableGames) && value.selectableGames.every(isGameId))
     && (value.phase === 'countdown' ? int(value.startAt) && value.startedPlayers === null
       : value.phase === 'waiting' ? value.startAt === null && value.startedPlayers === null
         : value.phase === 'started' && value.startAt === null && value.startedPlayers !== null);

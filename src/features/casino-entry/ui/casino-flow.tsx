@@ -429,7 +429,7 @@ export function CasinoFlow({ connection, audio, invitedRoom, onRoomChanged }: {
       <RoomChooser invitedRoom={invitedRoom} pending={roomPending} problem={roomProblem} blocked={opening} submit={openRoom} />}
     {showLobby && roomView?.room && selectingGame && <GameFloor key={roomView.room.id}
       room={<RoomIdentity roomId={roomView.room.id} disabled={!entered} />}
-      availableGames={roomView.lobby?.availableGames}
+      availableGames={roomView.lobby?.availableGames} selectableGames={roomView.lobby?.selectableGames}
       online={roomView.status === 'online'} canSelect={Boolean(roomView.playerId && roomView.playerId === roomView.lobby?.hostId)}
       problem={roomView.problem} blocked={!entered} onSelect={game => connection.selectGame(game)} leave={leave} />}
     {showLobby && roomView?.room && !selectingGame && <VipLobby info={roomView} room={roomView.room} setReady={ready => connection.setReady(ready)}

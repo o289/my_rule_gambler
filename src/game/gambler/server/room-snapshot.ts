@@ -1,4 +1,4 @@
-import { isGameId } from '../../../game-core/server-game';
+import { COMMON_LOBBY_CAPACITY, isGameId } from '../../../game-core/server-game';
 import { isRandomGoalLayout } from '../board/model/goal-layout';
 import type { RandomGoalLayout } from '../board/model/goal-layout';
 import type { CasinoRoomInfo, Seat } from '../contracts/casino-entry';
@@ -98,11 +98,11 @@ function rollView(value: unknown): value is RollView {
     && int(value.nudges, 0, 10) && typeof value.deadline === 'boolean';
 }
 function seat(value: unknown): value is Seat {
-  return record(value) && string(value.id) && typeof value.name === 'string' && int(value.slot, 0, 5)
+  return record(value) && string(value.id) && typeof value.name === 'string' && int(value.slot, 0, COMMON_LOBBY_CAPACITY - 1)
     && typeof value.ready === 'boolean' && typeof value.online === 'boolean';
 }
 function participant(value: unknown): value is SavedParticipant {
-  return record(value) && string(value.id) && typeof value.name === 'string' && int(value.slot, 0, 5)
+  return record(value) && string(value.id) && typeof value.name === 'string' && int(value.slot, 0, COMMON_LOBBY_CAPACITY - 1)
     && typeof value.ready === 'boolean' && typeof value.token === 'string' && /^[A-Za-z0-9_-]{32}$/.test(value.token)
     && typeof value.online === 'boolean' && (value.leftAt === null || finite(value.leftAt))
     && (value.online || value.leftAt !== null)
@@ -132,15 +132,15 @@ function game(value: unknown): value is SavedGame {
 function isRoomSnapshot(value: unknown, expectedInfo: CasinoRoomInfo): value is RoomSnapshot {
   if (!record(value) || value.version !== 1 || !record(value.info)
     || value.info.id !== expectedInfo.id || value.info.name !== expectedInfo.name
-    || !list(value.participants, participant, 6) || !finite(value.lastOccupiedAt)
+    || !list(value.participants, participant, COMMON_LOBBY_CAPACITY) || !finite(value.lastOccupiedAt)
     || !record(value.lobby) || (value.lobby.startAt !== null && !finite(value.lobby.startAt))
     || !int(value.lobby.generation) || (value.lobby.startedPlayers !== null
-      && !list(value.lobby.startedPlayers, seat, 6))
+      && !list(value.lobby.startedPlayers, seat, COMMON_LOBBY_CAPACITY))
     || (value.game !== null && !game(value.game))
     || (value.boardSeed !== null && !int(value.boardSeed, 0, 0xffff_ffff))
     || (value.boardLayout !== undefined && (value.boardSeed === null || !isRandomGoalLayout(value.boardLayout)))
     || !int(value.roundNumber, 1) || !list(value.usedBoardSeeds, item => int(item, 0, 0xffff_ffff), 10_000)
-    || !list(value.matchSeats, seat, 6)
+    || !list(value.matchSeats, seat, COMMON_LOBBY_CAPACITY)
     || (value.matchParticipants !== null && !list(value.matchParticipants, savedMatchPlayer, 6))
     || !list(value.unusedDiceIds, string, 102) || !list(value.completedRows, string, 6)
     || (value.matchResult !== null && !matchResult(value.matchResult))

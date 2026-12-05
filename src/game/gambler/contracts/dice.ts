@@ -1,3 +1,4 @@
+import { COMMON_LOBBY_CAPACITY } from '../../../game-core/server-game';
 import { isRandomGoalLayout } from '../board/model/goal-layout';
 import type { RandomGoalLayout } from '../board/model/goal-layout';
 import { BOARD_ROWS, GEM_ORDER } from '../dice/model/geometry';
@@ -267,7 +268,7 @@ function walletGroup(value: unknown): value is MatchWalletGroup {
 }
 function matchPlayer(value: unknown): value is MatchPlayerSetup {
   return record(value) && id(value.id) && typeof value.name === 'string'
-    && int(value.slot, 0, 5) && int(value.score) && int(value.rank, 1, 6) && int(value.diceCount, 0, 102)
+    && int(value.slot, 0, COMMON_LOBBY_CAPACITY - 1) && int(value.score) && int(value.rank, 1, 6) && int(value.diceCount, 0, 102)
     && listOf(value.wallet, walletGroup, 3)
     && value.wallet.reduce((total: number, group: MatchWalletGroup) => total + group.denomination * group.count, 0) === value.score;
 }

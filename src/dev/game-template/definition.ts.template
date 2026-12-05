@@ -3,6 +3,7 @@ import { readCount } from '../model';
 
 export const serverGame: ServerGame = {
   create: () => 0,
+  view: state => state,
   restore: readCount,
   command(state, _playerId, command) {
     const count = readCount(state);
