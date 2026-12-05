@@ -3,6 +3,7 @@ import { gameEnabled } from '../../game-core/game-availability';
 import { COMMON_LOBBY_CAPACITY, isGameId } from '../../game-core/server-game';
 import type { ServerGame, ServerGames } from '../../game-core/server-game';
 import { GAMBLER_GAME_ID } from '../../game/gambler/game-id';
+import { serverGame as scaffold_roulette } from '../../game/roulette/server/definition';
 // game:create server imports
 
 export function makeServerGames(
@@ -27,5 +28,6 @@ export function makeServerGames(
 
 // The existing Gambler room adapts the legacy match protocol and save data.
 export const serverGames = makeServerGames([
+  ['roulette', scaffold_roulette],
   // game:create server entries
 ]);

@@ -59,12 +59,16 @@ test('未指定・不正なID・予約済みID・既存ディレクトリを変�
 test('Coming soonの無効設定を再利用し、有効な既存設定は上書きしない', t => {
   const root = fixture();
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const availability = read(root, registryPaths[2]);
-  createGame('roulette', root);
+  const availabilityPath = join(root, registryPaths[2]);
+  const availability = read(root, registryPaths[2]).replace(
+    '  // game:create availability entries',
+    "  'coming-soon-fixture': false,\n  'enabled-fixture': true,\n  // game:create availability entries",
+  );
+  writeFileSync(availabilityPath, availability);
+  createGame('coming-soon-fixture', root);
   assert.equal(read(root, registryPaths[2]), availability);
-  writeFileSync(join(root, registryPaths[2]), availability.replace("'card-table': false", "'card-table': true"));
-  assert.throws(() => createGame('card-table', root), /公開設定と重複/);
-  assert.equal(existsSync(join(root, 'src/game/card-table')), false);
+  assert.throws(() => createGame('enabled-fixture', root), /公開設定と重複/);
+  assert.equal(existsSync(join(root, 'src/game/enabled-fixture')), false);
 });
 
 test('登録の途中で書き込めない場合は作成済みのファイルと登録を元に戻す', t => {
