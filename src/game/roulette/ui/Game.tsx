@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import type { Phase, Role } from '../model';
 import { betPosition, betTable, pockets, readAmount, redPockets, stake } from '../bets';
 import { serverTime, useRoulette } from './connection';
@@ -173,33 +174,42 @@ function Result({ view, elapsed }: { view: RouletteView; elapsed: number }) {
 
 export default function Game({ room }: { room: string | null }) {
   const { received, status, online, send } = useRoulette(room);
-  const [, refresh] = useState(0);
-  useEffect(() => {
-    const timer = window.setInterval(() => refresh(value => value + 1), 180);
-    return () => window.clearInterval(timer);
-  }, []);
-
   if (!received) return <main className="roulette roulette-loading">
     <h1>ルーレット × 人狼</h1><p role="status">{status || 'カジノから対戦に参加してください。'}</p>
     <a href="/">カジノへ</a>
   </main>;
 
-  const { state: view } = received;
-  const now = () => serverTime(received);
+  return <RouletteMatch view={received.state} now={() => serverTime(received)} status={status} online={online} send={send} />;
+}
+
+export function RouletteMatch({ view, now, online, send, status, previewControls }: {
+  view: RouletteView;
+  now: () => number;
+  online: boolean;
+  send: Send;
+  status?: string;
+  previewControls?: ReactNode;
+}) {
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => refresh(value => value + 1), 180);
+    return () => window.clearInterval(timer);
+  }, []);
   const currentTime = now();
   const remain = view.deadline === null ? null : Math.max(0, view.deadline - currentTime);
   const canAct = online && remain !== null && remain > 0;
   const observing = !view.self || view.players.some(player => player.id === view.self?.id && player.out);
 
-  return <main className="roulette" data-phase={view.phase}>
+  return <main className="roulette" data-phase={view.phase} data-preview={previewControls ? true : undefined}>
     <header className="roulette-header">
-      <div><a href="/">カジノ</a><h1>ルーレット <span>×</span> 人狼</h1></div>
+      <div>{!previewControls && <a href="/">カジノ</a>}<h1>ルーレット <span>×</span> 人狼</h1></div>
       <div className="roulette-phase">
         <span>ターン {view.turn} / {view.settings.maxTurns}</span>
         <strong>{phases[view.phase]}</strong>
         {remain !== null && <output aria-label="残り時間">{Math.ceil(remain / 1000)} 秒</output>}
       </div>
     </header>
+    {previewControls}
     {status && <p className="roulette-notice" role="status">{status}</p>}
     {observing && <p className="roulette-notice">観戦中</p>}
     <div className="roulette-layout">
