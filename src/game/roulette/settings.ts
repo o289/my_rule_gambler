@@ -1,0 +1,16 @@
+export const rouletteSettings = {
+  maxTurns: 20,
+  bettingMs: 30_000,
+  dealerMs: 15_000,
+  discussionMs: 60_000,
+  votingMs: 20_000,
+  cameraMs: 2_000,
+  chipMs: 1_000,
+  spinMs: 22_000,
+  settlementMs: 2_000,
+  bigWinMs: 5_000,
+  expulsionMs: 3_000,
+  victoryMs: 8_000,
+  bigWinMultiplier: 11,
+  bigWinNet: 5_000,
+} as const;

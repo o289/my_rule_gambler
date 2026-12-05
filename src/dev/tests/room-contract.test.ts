@@ -8,6 +8,8 @@ import type { DicePeer, LobbyPeer } from '../../game/gambler/server/room';
 import type { RoomRuntime } from '../../game/gambler/server/ports';
 import { readServerMessage } from '../../game/gambler/contracts/casino-entry';
 import type { ServerMessage } from '../../game/gambler/contracts/casino-entry';
+import { makeRouletteGame } from '../../game/roulette/server/definition';
+import { rouletteSettings } from '../../game/roulette/settings';
 import { GameRoomObject } from '../../platform/cloudflare/game-room';
 import { makeServerGames } from '../../platform/server/games';
 
@@ -69,7 +71,7 @@ class Match implements DicePeer {
   close() {}
 }
 
-function fixture() {
+function fixture(registry = games) {
   let now = Date.now();
   let sequence = 0;
   let timerId = 0;
@@ -84,7 +86,7 @@ function fixture() {
     createRoll: () => { throw new Error('Unexpected dice roll'); },
     allowPreviewDev: false,
   };
-  const room = new Room(info, runtime, { mode: 'standard', countdownMs: 5 }, undefined, games);
+  const room = new Room(info, runtime, { mode: 'standard', countdownMs: 5 }, undefined, registry);
   function join() {
     const peer = new Lobby();
     room.connectLobby(peer);
@@ -197,4 +199,54 @@ test('Cloudflareの復元済み締切はアラームで一度だけ進行し保�
   const match = persisted.registeredMatch;
   assert.ok(typeof match === 'object' && match !== null && 'state' in match);
   assert.deepEqual(readPhase(match.state), { ...state, step: 1, deadline: null });
+});
+
+test('ルーレットの出目は締切後に全員へ同時公開し、再接続しても精算は一度だけ行う', t => {
+  const game = makeRouletteGame(() => 0);
+  const registry = makeServerGames([['roulette', game]], () => true);
+  const f = fixture(registry);
+  t.after(() => f.room.dispose());
+  f.room.requireGameSelection();
+  const host = f.join();
+  const guests = [f.join(), f.join()];
+  f.room.commandLobby(host.welcome.playerId, host, { type: 'select-game', game: 'roulette' });
+  for (const peer of [host, ...guests]) f.ready(peer);
+  f.advance(5);
+  const first = new Match();
+  const second = new Match();
+  f.room.connectDice(first, { token: host.welcome.token, game: 'roulette' });
+  f.room.connectDice(second, { token: guests[0]?.welcome.token, game: 'roulette' });
+  assert.match(JSON.stringify(first.messages[0]?.state), /"self":\{.*?"role":"wolf"/);
+  assert.match(JSON.stringify(second.messages[0]?.state), /"self":\{.*?"role":"citizen"/);
+  f.advance(rouletteSettings.bettingMs);
+  f.advance(rouletteSettings.dealerMs);
+  for (const peer of [first, second]) {
+    const state = JSON.stringify(peer.messages.at(-1)?.state);
+    assert.match(state, /"phase":"spinning"/);
+    assert.match(state, /"outcome":null/);
+    assert.doesNotMatch(state, /"spin":|"rigged":|"ballots":/);
+  }
+
+  const snapshot = JSON.parse(JSON.stringify(f.room.snapshot()));
+  f.room.dispose();
+  const restored = Room.restore(info, f.runtime, snapshot, undefined, registry);
+  assert.ok(restored);
+  t.after(() => restored.dispose());
+  const returning = new Match();
+  restored.connectDice(returning, { token: host.welcome.token, game: 'roulette' });
+  assert.match(JSON.stringify(returning.messages.at(-1)?.state), /"outcome":null/);
+
+  const callback = [...f.timers.values()][0]?.callback;
+  assert.ok(callback);
+  f.advance(rouletteSettings.spinMs);
+  callback();
+  const late = new Match();
+  restored.connectDice(late, { token: guests[0]?.welcome.token, game: 'roulette' });
+  for (const peer of [returning, late]) {
+    const state = JSON.stringify(peer.messages.at(-1)?.state);
+    assert.match(state, /"phase":"settlement"/);
+    assert.match(state, /"outcome":0/);
+    assert.match(state, /"history":\[\{"turn":1,"pocket":0/);
+  }
+  assert.equal(restored.nextDeadlineAt(), f.runtime.now() + rouletteSettings.settlementMs);
 });
