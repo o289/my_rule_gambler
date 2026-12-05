@@ -6,10 +6,27 @@ export type MatchData = null | boolean | number | string | readonly MatchData[] 
 
 export interface MatchSeat { readonly id: string; readonly name: string; readonly slot: number }
 
+export interface PlayerRange { readonly min: number; readonly max: number }
+
+export const COMMON_LOBBY_CAPACITY = 8;
+export const DEFAULT_PLAYER_RANGE: PlayerRange = { min: 2, max: 6 };
+
+export function supportsPlayerCount(range: PlayerRange, count: number) {
+  return count >= range.min && count <= range.max;
+}
+
 export interface ServerGame {
-  create(seats: readonly MatchSeat[]): MatchData;
+  readonly players?: PlayerRange;
+  readonly timing?: {
+    deadline(state: MatchData): number | null;
+    // Convert the due state into its next phase. Its next deadline, if any, is after now.
+    advance(state: MatchData, now: number): MatchData;
+  };
+  // Only the projected state may leave the server.
+  view(state: MatchData, playerId: string): MatchData;
+  create(seats: readonly MatchSeat[], now: number): MatchData;
   restore(data: unknown, seats: readonly MatchSeat[]): MatchData | undefined;
-  command(state: MatchData, playerId: string, command: unknown): MatchData | undefined;
+  command(state: MatchData, playerId: string, command: unknown, now: number): MatchData | undefined;
 }
 
 export interface ServerGames {

@@ -124,6 +124,11 @@ export abstract class RoomLifecycle<
   protected scheduleCountdown(generation: number, delayMs: number) {
     const timer = this.runtime.schedule(() => {
       if (this.countdown !== timer) return;
+      if (this.lobby.startAt !== null && this.runtime.now() >= this.lobby.startAt && !this.canStartCountdown) {
+        this.cancelCountdown();
+        this.publish();
+        return;
+      }
       const resolution = resolveLobbyCountdown(this.lobby, this.lobbyParticipants(), generation, this.runtime.now(), this.lifecycle.minimumPlayers);
       if (resolution.status === 'stale') return;
       if (resolution.status === 'early') {

@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import { Room } from '../../game/gambler/server/room';
 import type { LobbyPeer } from '../../game/gambler/server/room';
 import type { RoomRuntime } from '../../game/gambler/server/ports';
-import { MAX_PLAYERS, MIN_PLAYERS, readClientMessage, readServerMessage } from '../../game/gambler/contracts/casino-entry';
+import { DEFAULT_PLAYER_RANGE } from '../../game-core/server-game';
+import { MIN_PLAYERS, readClientMessage, readServerMessage } from '../../game/gambler/contracts/casino-entry';
 import type { ServerMessage } from '../../game/gambler/contracts/casino-entry';
 import { DEFAULT_GAME_RULES } from '../../game/gambler/contracts/game-rules';
 
@@ -52,7 +53,7 @@ function ready(room: Room, guest: Guest, value = true) {
 }
 
 test('2〜6人全員の準備が揃うと、共通の開始時刻と重複しない固定の席で開始する', async () => {
-  for (let count = MIN_PLAYERS; count <= MAX_PLAYERS; count += 1) {
+  for (let count = MIN_PLAYERS; count <= DEFAULT_PLAYER_RANGE.max; count += 1) {
     const room = new Room(roomInfo, runtime, { mode: 'standard', countdownMs });
     try {
       const guests = Array.from({ length: count }, () => join(room));
@@ -70,11 +71,6 @@ test('2〜6人全員の準備が揃うと、共通の開始時刻と重複しな
         assert.equal(guest.state.hostId, host.welcome.playerId);
         assert.deepEqual(guest.state.seats.map(seat => seat.slot), guests.map((_, index) => index));
         assert.ok(guest.state.seats.every(seat => seat.ready && seat.online));
-      }
-      if (count === MAX_PLAYERS) {
-        const denied = join(room);
-        assert.ok(denied.seen.some(message => message.type === 'error' && message.code === 'FULL'));
-        assert.equal(host.state.startAt, startAt);
       }
       await delay(countdownMs + 20);
       for (const guest of guests) {

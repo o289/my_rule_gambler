@@ -12,9 +12,10 @@ const tables = [
   { id: 'card-table', name: 'カードゲーム', symbol: '♠' },
 ] as const;
 
-export function GameFloor({ room, availableGames, canSelect, online, problem, blocked, onSelect, leave }: {
+export function GameFloor({ room, availableGames, selectableGames, canSelect, online, problem, blocked, onSelect, leave }: {
   room: ReactNode;
   availableGames?: readonly string[];
+  selectableGames?: readonly string[];
   canSelect: boolean;
   online: boolean;
   problem: string;
@@ -31,10 +32,12 @@ export function GameFloor({ room, availableGames, canSelect, online, problem, bl
     const registered = Boolean(gameScreens.resolve(table.id));
     const enabled = registered && gameEnabled(table.id)
       && (availableGames?.includes(table.id) ?? table.id === GAMBLER_GAME_ID);
+    const fits = selectableGames?.includes(table.id) ?? true;
     return <button key={table.id} className={marker ? 'game-floor-marker' : 'game-floor-extra'}
-      data-table={table.id} type="button" disabled={!enabled || !canSelect || !online} onClick={() => onSelect(table.id)}>
+      data-table={table.id} type="button" disabled={!enabled || !fits || !canSelect || !online} onClick={() => onSelect(table.id)}>
       {table.symbol && <span aria-hidden="true">{table.symbol}</span>}{table.name}
       {!enabled && <small><span aria-hidden="true">🔒</span> {registered ? '現在利用できません' : 'Coming soon'}</small>}
+      {enabled && !fits && <small>参加人数が条件外です</small>}
     </button>;
   }
 
