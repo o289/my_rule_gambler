@@ -129,3 +129,5 @@
 @media (prefers-reduced-motion: reduce) {
   .roulette-result.victory, .roulette-result.big-win { animation: none; }
 }
+.roulette[data-preview="true"] { padding-top: 3.35rem; }
+.roulette-preview-controls { margin-bottom: 0.9rem; }
