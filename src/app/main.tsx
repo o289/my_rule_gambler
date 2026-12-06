@@ -8,7 +8,6 @@ const Dice = lazy(() => import('./previews/DicePreview'));
 const Casino = lazy(() => import('./previews/CasinoEntryPreview'));
 const previews = import.meta.env.MODE === 'stg' ? null : {
   dice: Dice,
-  roulette: lazy(() => import('./previews/RoulettePreview')),
   board: lazy(() => import('./previews/BoardPreview')),
   effects: lazy(() => import('./previews/EffectsPreview')),
   players: lazy(() => import('./previews/PlayersPreview')),
@@ -22,7 +21,6 @@ const gamblerPreview = 'gambler';
 
 const options: readonly { id: PreviewId; label: string; description: string }[] = [
   { id: 'dice', label: '3D ダイス', description: '物理ロールとルーム同期' },
-  { id: 'roulette', label: 'ルーレット', description: 'BET、回転、配当と結果の演出' },
   { id: 'board', label: 'ボード', description: '盤面、配置、得点演出' },
   { id: 'effects', label: 'エフェクト', description: '停止、配置、勝利演出' },
   { id: 'players', label: 'プレイヤー', description: 'VIP 情報、順位、通知' },
@@ -45,12 +43,6 @@ function App() {
   }
   if (selected && previews) {
     const listHref = `/?preview=${gamblerPreview}`;
-    if (selected === 'roulette') {
-      const Roulette = previews.roulette;
-      return <Suspense fallback={<div className="preview-loading" role="status">デモを読み込んでいます…</div>}>
-        <Roulette demoId={params.get('demo')} backHref={listHref} />
-      </Suspense>;
-    }
     const Preview = previews[selected];
     const label = options.find(option => option.id === selected)?.label ?? 'プレビュー';
     return <>
