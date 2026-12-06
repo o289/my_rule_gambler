@@ -75,6 +75,8 @@ export function readSnapshot(value: unknown, seats?: readonly MatchSeat[]): Roul
     || !(value.deadline === null || uint(value.deadline) && value.deadline > value.phaseStartedAt)) return undefined;
   if ((value.phase === 'finished') !== (value.deadline === null)
     || (value.phase === 'finished') !== (value.winner !== null)) return undefined;
+  const finalView = value.finalView;
+  if (finalView !== undefined && (value.phase !== 'finished' || (finalView !== 'wheel' && finalView !== 'dealer'))) return undefined;
   const players = list(value.players, 8, readPlayer);
   const ballots = list(value.ballots, 8, readBallot);
   const history = list(value.history, settings.maxTurns, readHistory);
@@ -116,5 +118,6 @@ export function readSnapshot(value: unknown, seats?: readonly MatchSeat[]): Roul
   return {
     version: 1, phase: value.phase, turn: value.turn, phaseStartedAt: value.phaseStartedAt, deadline: value.deadline,
     players, ballots, spin, history, winner: value.winner,
+    ...(finalView === undefined ? {} : { finalView }),
   };
 }

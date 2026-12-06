@@ -53,7 +53,7 @@ function finalWinner(players: readonly Player[]): Winner {
 }
 
 function finish(state: RouletteState, winner: Winner, now: number) {
-  return phase({ ...state, winner }, 'finished', now, null);
+  return phase({ ...state, winner, finalView: state.phase === 'landing' ? 'wheel' : 'dealer' }, 'finished', now, null);
 }
 
 function settle(players: readonly Player[], pocket: number) {
