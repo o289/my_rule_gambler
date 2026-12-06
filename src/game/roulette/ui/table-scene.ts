@@ -1,9 +1,15 @@
 import * as three from 'three';
 import { betPosition, redPockets } from '../bets';
+import { betBoard, betBoardPoint, betBoardTiles, betBoardTileSelected, pickBoardBet } from './bet-board';
 import { focusOnWheel, pocketAngle, wheelMotion, wheelPockets } from './wheel-motion';
 import type { RouletteView } from './match-view';
 
-export type TableFrame = { view: RouletteView; now: () => number };
+export type BoardSelection = {
+  enabled: boolean;
+  position: number | null;
+  select: (position: number) => void;
+};
+export type TableFrame = { view: RouletteView; now: () => number; selection: BoardSelection };
 
 const wheelX = -2.15;
 const wheelZ = -0.65;
@@ -23,80 +29,71 @@ function cylinder(radius: number, height: number, segments = 72) {
   return new three.CylinderGeometry(radius, radius, height, segments);
 }
 
-function textTexture(width: number, height: number, draw: (context: CanvasRenderingContext2D) => void) {
+function canvasTexture(width: number, height: number) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas unavailable');
-  draw(context);
   const map = new three.CanvasTexture(canvas);
   map.colorSpace = three.SRGBColorSpace;
+  return { context, map };
+}
+
+function textTexture(width: number, height: number, draw: (context: CanvasRenderingContext2D) => void) {
+  const { context, map } = canvasTexture(width, height);
+  draw(context);
   return map;
 }
 
-function boardSurface() {
-  return textTexture(768, 320, ctx => {
-    const felt = ctx.createLinearGradient(0, 0, 768, 320);
-    felt.addColorStop(0, '#102d24');
-    felt.addColorStop(0.5, '#285740');
-    felt.addColorStop(1, '#153a2c');
-    ctx.fillStyle = felt;
-    ctx.fillRect(0, 0, 768, 320);
+function drawBetBoard(ctx: CanvasRenderingContext2D, position: number | null) {
+  const { textureWidth, textureHeight } = betBoard;
+  const felt = ctx.createLinearGradient(0, 0, textureWidth, textureHeight);
+  felt.addColorStop(0, '#102d24');
+  felt.addColorStop(0.5, '#285740');
+  felt.addColorStop(1, '#153a2c');
+  ctx.fillStyle = felt;
+  ctx.fillRect(0, 0, textureWidth, textureHeight);
+  ctx.font = '600 24px serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const selected = betPosition(position);
+  for (const tile of betBoardTiles) {
+    const { id, label, area: { x, y, width, height } } = tile;
+    ctx.lineWidth = 1;
     ctx.strokeStyle = '#c9ac68';
-    ctx.font = '600 24px serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (let number = 1; number <= 36; number += 1) {
-      const x = 48 + Math.floor((number - 1) / 3) * 52;
-      const y = 30 + (2 - (number - 1) % 3) * 56;
-      ctx.fillStyle = redPockets.some(red => red === number) ? '#8b302a' : '#192522';
-      ctx.fillRect(x, y, 52, 56);
-      ctx.strokeRect(x, y, 52, 56);
-      ctx.fillStyle = '#f5e5bd';
-      ctx.fillText(String(number), x + 26, y + 28);
+    if (id >= 1 && id <= 36) {
+      ctx.fillStyle = redPockets.some(red => red === id) ? '#8b302a' : '#192522';
+      ctx.fillRect(x, y, width, height);
     }
-    ctx.strokeRect(8, 30, 40, 168);
-    ctx.fillText('0', 28, 114);
-    for (let row = 0; row < 3; row += 1) {
-      ctx.strokeRect(672, 30 + row * 56, 52, 56);
-      ctx.fillText('2:1', 698, 58 + row * 56);
+    ctx.strokeRect(x, y, width, height);
+    if (selected && betBoardTileSelected(tile, selected)) {
+      ctx.fillStyle = '#ffe08a55';
+      ctx.fillRect(x, y, width, height);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#ffe08a';
+      ctx.strokeRect(x + 2, y + 2, width - 4, height - 4);
     }
-    const rows = [['1–12', '13–24', '25–36'], ['1–18', 'EVEN', 'RED', 'BLACK', 'ODD', '19–36']];
-    rows.forEach((labels, row) => labels.forEach((label, index) => {
-      const width = 624 / labels.length;
-      const x = 48 + index * width;
-      const y = 198 + row * 45;
-      ctx.strokeRect(x, y, width, 45);
-      ctx.fillText(label, x + width / 2, y + 22);
-    }));
-  });
+    ctx.fillStyle = '#f5e5bd';
+    ctx.fillText(label, x + width / 2, y + height / 2);
+  }
+  const anchor = selected && betBoardPoint(selected.id);
+  if (selected && anchor && !betBoardTiles.some(tile => tile.id === selected.id)) {
+    ctx.beginPath();
+    ctx.arc(anchor.x, anchor.y, 8, 0, Math.PI * 2);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#fff0ba';
+    ctx.stroke();
+  }
 }
 
-function wagerPosition(bet: NonNullable<ReturnType<typeof betPosition>>, seat: number) {
-  const first = bet.pockets[0] ?? 0;
-  const tail = ['low', 'even', 'red', 'black', 'odd', 'high'].indexOf(bet.kind);
-  let x = 28;
-  let y = 114;
-  if (bet.kind === 'column') {
-    x = 698;
-    y = 58 + (3 - first) * 56;
-  } else if (bet.kind === 'dozen') {
-    x = 152 + Math.floor(first / 12) * 208;
-    y = 220.5;
-  } else if (tail !== -1) {
-    x = 100 + tail * 104;
-    y = 265.5;
-  } else if (bet.pockets.some(pocket => pocket !== 0)) {
-    const points = bet.pockets.map(pocket => pocket === 0 ? [28, 114] : [
-      74 + Math.floor((pocket - 1) / 3) * 52,
-      58 + (2 - (pocket - 1) % 3) * 56,
-    ]);
-    x = points.reduce((total, point) => total + (point[0] ?? 0), 0) / points.length;
-    y = points.reduce((total, point) => total + (point[1] ?? 0), 0) / points.length;
-  }
-  return new three.Vector3(1.85 + (x / 768 - 0.5) * 4.55 + (seat % 4) * 0.04,
-    0.002 + Math.floor(seat / 4) * 0.025, -0.63 + (y / 320 - 0.5) * 2.3 + (seat % 4) * 0.026);
+function wagerPosition(anchor: { x: number; y: number }, seat: number) {
+  const offset = (seat % 4 - 1.5) * 0.027;
+  return new three.Vector3(
+    betBoard.x + (anchor.x / betBoard.textureWidth - 0.5) * betBoard.width + offset,
+    0.002 + Math.floor(seat / 4) * 0.025,
+    betBoard.z + (anchor.y / betBoard.textureHeight - 0.5) * betBoard.depth + offset * 0.65,
+  );
 }
 
 async function makeBounce() {
@@ -157,10 +154,30 @@ export async function makeTableScene(host: HTMLElement, read: () => TableFrame) 
   mesh(new three.BoxGeometry(9.1, 0.28, 4.8), wood, scene, 0, -0.23, -0.45);
   mesh(new three.BoxGeometry(8.85, 0.13, 4.62), gold, scene, 0, -0.14, -0.45);
   mesh(new three.BoxGeometry(8.65, 0.10, 4.46), felt, scene, 0, -0.08, -0.45);
-  const boardGeometry = new three.PlaneGeometry(4.55, 2.3);
+  const boardGeometry = new three.PlaneGeometry(betBoard.width, betBoard.depth);
   boardGeometry.rotateX(-Math.PI / 2);
-  const board = new three.MeshBasicMaterial({ map: boardSurface(), color: 0xf4e6c7 });
-  mesh(boardGeometry, board, scene, 1.85, -0.023, -0.63);
+  const { context: boardContext, map: boardMap } = canvasTexture(betBoard.textureWidth, betBoard.textureHeight);
+  let highlighted: number | null = null;
+  drawBetBoard(boardContext, highlighted);
+  const boardMaterial = new three.MeshBasicMaterial({ map: boardMap, color: 0xf4e6c7 });
+  const board = mesh(boardGeometry, boardMaterial, scene, betBoard.x, betBoard.y, betBoard.z);
+
+  const raycaster = new three.Raycaster();
+  const cursor = new three.Vector2();
+  const canvas = renderer.domElement;
+  function selectBoard(event: MouseEvent) {
+    const { selection } = read();
+    if (!selection.enabled || event.button !== 0) return;
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    if (width <= 0 || height <= 0) return;
+    cursor.set(2 * (event.clientX - left) / width - 1, 1 - 2 * (event.clientY - top) / height);
+    raycaster.setFromCamera(cursor, camera);
+    const uv = raycaster.intersectObject(board, false)[0]?.uv;
+    if (!uv) return;
+    const position = pickBoardBet(uv.x * betBoard.textureWidth, (1 - uv.y) * betBoard.textureHeight);
+    if (position !== undefined) selection.select(position);
+  }
+  canvas.addEventListener('click', selectBoard);
 
   const stand = new three.Group();
   const wheel = new three.Group();
@@ -213,11 +230,12 @@ export async function makeTableScene(host: HTMLElement, read: () => TableFrame) 
       const home = new three.Vector3(-3 + index * 0.8, 0.06, 1.72);
       for (const [id] of player.bets) {
         const position = betPosition(id);
-        if (!position) continue;
+        const anchor = betBoardPoint(id);
+        if (!position || !anchor) continue;
         const key = `${view.turn}:${player.id}:${id}`;
         if (view.phase === 'discussion' || view.phase === 'voting' || view.phase === 'expulsion') continue;
         active.add(key);
-        const wager = wagerPosition(position, index);
+        const wager = wagerPosition(anchor, index);
         const target = paying ? (record?.pocket !== undefined && position.pockets.includes(record.pocket)
           ? home : new three.Vector3(-0.6, 0.05, -1.95)) : wager;
         const old = chips.get(key);
@@ -260,8 +278,14 @@ export async function makeTableScene(host: HTMLElement, read: () => TableFrame) 
   let raf = 0;
   let wheelFocus = 0;
   function render() {
-    const { view, now: getNow } = read();
+    const { view, now: getNow, selection } = read();
     const now = getNow();
+    const selected = view.phase === 'betting' ? selection.position : null;
+    if (highlighted !== selected) {
+      highlighted = selected;
+      drawBetBoard(boardContext, selected);
+      boardMap.needsUpdate = true;
+    }
     const elapsed = Math.max(0, now - view.phaseStartedAt);
     const motion = wheelMotion(view.phase, view.turn, elapsed, view.settings.spinMs, view.settings.landingMs, view.outcome);
     wheel.rotation.y = motion.rotation;
@@ -299,6 +323,7 @@ export async function makeTableScene(host: HTMLElement, read: () => TableFrame) 
   return () => {
     cancelAnimationFrame(raf);
     resize.disconnect();
+    canvas.removeEventListener('click', selectBoard);
     const geometries = new Set<three.BufferGeometry>([chipGeometry]);
     const materials = new Set<three.Material>(chipMaterials);
     scene.traverse(object => {

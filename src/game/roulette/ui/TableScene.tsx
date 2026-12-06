@@ -1,16 +1,17 @@
 import { useEffect, useRef } from 'react';
 import type { RouletteView } from './match-view';
-import type { TableFrame } from './table-scene';
+import type { BoardSelection, TableFrame } from './table-scene';
 import { makeTableScene } from './table-scene';
 
-export default function TableScene({ view, now, onUnavailable }: {
+export default function TableScene({ view, now, selection, onUnavailable }: {
   view: RouletteView;
   now: () => number;
+  selection: BoardSelection;
   onUnavailable: (value: boolean) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
-  const frame = useRef<TableFrame>({ view, now });
-  frame.current = { view, now };
+  const frame = useRef<TableFrame>({ view, now, selection });
+  frame.current = { view, now, selection };
 
   useEffect(() => {
     const host = container.current;
@@ -28,6 +29,6 @@ export default function TableScene({ view, now, onUnavailable }: {
   }, [onUnavailable]);
 
   return <div className="roulette-scene" aria-hidden="true">
-    <div className="roulette-canvas" ref={container} />
+    <div className="roulette-canvas" data-betting={selection.enabled} ref={container} />
   </div>;
 }
