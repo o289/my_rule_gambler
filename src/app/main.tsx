@@ -18,6 +18,7 @@ const previews = import.meta.env.MODE === 'stg' ? null : {
 };
 
 type PreviewId = keyof NonNullable<typeof previews>;
+const gamblerPreview = 'gambler';
 
 const options: readonly { id: PreviewId; label: string; description: string }[] = [
   { id: 'dice', label: '3D ダイス', description: '物理ロールとルーム同期' },
@@ -35,7 +36,7 @@ function App() {
   const gameLocation = resolveGameLocation(params, gameScreens);
   const value = import.meta.env.MODE === 'stg' ? null : params.get('preview');
   const selected = value && previews && Object.hasOwn(previews, value) ? value as PreviewId : null;
-  const showList = value === 'list';
+  const showList = value === gamblerPreview;
   if (gameLocation) {
     const Game = gameLocation.game;
     return <Suspense fallback={<div className="preview-loading" role="status">ゲームを読み込んでいます…</div>}>
@@ -46,7 +47,7 @@ function App() {
     const Preview = previews[selected];
     const label = options.find(option => option.id === selected)?.label ?? 'プレビュー';
     return <>
-      <a className="preview-back" href="/?preview=list" aria-label="デモ一覧に戻る">
+      <a className="preview-back" href={`/?preview=${gamblerPreview}`} aria-label="デモ一覧に戻る">
         <span aria-hidden="true">←</span> デモ一覧
       </a>
       <Suspense fallback={<div className="preview-loading" role="status">デモを読み込んでいます…</div>}>
