@@ -8,7 +8,6 @@ import './game-floor.css';
 
 const tables = [
   { id: GAMBLER_GAME_ID, name: 'ギャンブラー', symbol: '◇' },
-  { id: 'roulette', name: 'ルーレット', symbol: '◎' },
   { id: 'card-table', name: 'カードゲーム', symbol: '♠' },
 ] as const;
 

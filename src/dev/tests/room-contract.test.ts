@@ -8,10 +8,8 @@ import type { DicePeer, LobbyPeer } from '../../game/gambler/server/room';
 import type { RoomRuntime } from '../../game/gambler/server/ports';
 import { readServerMessage } from '../../game/gambler/contracts/casino-entry';
 import type { ServerMessage } from '../../game/gambler/contracts/casino-entry';
-import { makeRouletteGame } from '../../game/roulette/server/definition';
-import { rouletteSettings } from '../../game/roulette/settings';
 import { GameRoomObject } from '../../platform/cloudflare/game-room';
-import { makeServerGames } from '../../platform/server/games';
+import { makeServerGames, serverGames } from '../../platform/server/games';
 
 const info = { id: 'c028563f', name: '8席のテスト卓' };
 
@@ -201,56 +199,31 @@ test('Cloudflareの復元済み締切はアラームで一度だけ進行し保�
   assert.deepEqual(readPhase(match.state), { ...state, step: 1, deadline: null });
 });
 
-test('ルーレットの出目は締切後に全員へ同時公開し、再接続しても精算は一度だけ行う', t => {
-  const game = makeRouletteGame(() => 0);
-  const registry = makeServerGames([['roulette', game]], () => true);
-  const f = fixture(registry);
-  t.after(() => f.room.dispose());
-  f.room.requireGameSelection();
-  const host = f.join();
-  const guests = [f.join(), f.join()];
-  f.room.commandLobby(host.welcome.playerId, host, { type: 'select-game', game: 'roulette' });
-  for (const peer of [host, ...guests]) f.ready(peer);
-  f.advance(5);
-  const first = new Match();
-  const second = new Match();
-  f.room.connectDice(first, { token: host.welcome.token, game: 'roulette' });
-  f.room.connectDice(second, { token: guests[0]?.welcome.token, game: 'roulette' });
-  assert.match(JSON.stringify(first.messages[0]?.state), /"self":\{.*?"role":"wolf"/);
-  assert.match(JSON.stringify(second.messages[0]?.state), /"self":\{.*?"role":"citizen"/);
-  f.advance(rouletteSettings.bettingMs);
-  f.advance(rouletteSettings.dealerMs);
-  for (const peer of [first, second]) {
-    const state = JSON.stringify(peer.messages.at(-1)?.state);
-    assert.match(state, /"phase":"spinning"/);
-    assert.match(state, /"outcome":null/);
-    assert.doesNotMatch(state, /"spin":|"rigged":|"ballots":/);
-  }
+test('登録解除済みゲームの保存は別ゲームに置き換えず、別のギャンブラー卓は復元できる', t => {
+  const retired = fixture();
+  t.after(() => retired.room.dispose());
+  retired.room.requireGameSelection();
+  const retiredHost = retired.join();
+  const retiredPlayers = [retiredHost, retired.join(), retired.join()];
+  retired.room.commandLobby(retiredHost.welcome.playerId, retiredHost, { type: 'select-game', game: 'timed-game' });
+  retiredPlayers.forEach(retired.ready);
+  retired.advance(5);
+  const retiredSnapshot = retired.room.snapshot();
+  assert.equal(retiredSnapshot.selectedGame, 'timed-game');
+  assert.equal(retiredSnapshot.registeredMatch?.id, 'timed-game');
+  assert.equal(Room.restore(info, retired.runtime, retiredSnapshot, undefined, serverGames), null);
 
-  const snapshot = JSON.parse(JSON.stringify(f.room.snapshot()));
-  f.room.dispose();
-  const restored = Room.restore(info, f.runtime, snapshot, undefined, registry);
+  const active = fixture(serverGames);
+  t.after(() => active.room.dispose());
+  active.room.requireGameSelection();
+  const host = active.join();
+  const guest = active.join();
+  active.room.commandLobby(host.welcome.playerId, host, { type: 'select-game', game: 'dice' });
+  [host, guest].forEach(active.ready);
+  active.advance(5);
+  const restored = Room.restore(info, active.runtime, active.room.snapshot(), undefined, serverGames);
   assert.ok(restored);
   t.after(() => restored.dispose());
-  const returning = new Match();
-  restored.connectDice(returning, { token: host.welcome.token, game: 'roulette' });
-  assert.match(JSON.stringify(returning.messages.at(-1)?.state), /"outcome":null/);
-
-  const callback = [...f.timers.values()][0]?.callback;
-  assert.ok(callback);
-  f.advance(rouletteSettings.spinMs);
-  callback();
-  assert.match(JSON.stringify(returning.messages.at(-1)?.state), /"phase":"landing"/);
-  assert.match(JSON.stringify(returning.messages.at(-1)?.state), /"outcome":0/);
-  assert.match(JSON.stringify(returning.messages.at(-1)?.state), /"history":\[\]/);
-  f.advance(rouletteSettings.landingMs);
-  const late = new Match();
-  restored.connectDice(late, { token: guests[0]?.welcome.token, game: 'roulette' });
-  for (const peer of [returning, late]) {
-    const state = JSON.stringify(peer.messages.at(-1)?.state);
-    assert.match(state, /"phase":"settlement"/);
-    assert.match(state, /"outcome":0/);
-    assert.match(state, /"history":\[\{"turn":1,"pocket":0/);
-  }
-  assert.equal(restored.nextDeadlineAt(), f.runtime.now() + rouletteSettings.settlementMs);
+  assert.equal(restored.snapshot().selectedGame, 'dice');
+  assert.equal(restored.snapshot().lobby.startedPlayers?.length, 2);
 });

@@ -120,15 +120,8 @@ html:has(.game-floor) { scrollbar-gutter: auto; }
   left: 50%;
 }
 
-.game-floor-marker[data-table="roulette"], .game-floor-marker[data-table="card-table"] {
-  top: max(39%, calc(50% - var(--floor-image-height) * .17));
-}
-
-.game-floor-marker[data-table="roulette"] {
-  left: max(var(--marker-inset), calc(50% - var(--floor-image-width) * .23));
-}
-
 .game-floor-marker[data-table="card-table"] {
+  top: max(39%, calc(50% - var(--floor-image-height) * .17));
   right: max(var(--marker-inset), calc(50% - var(--floor-image-width) * .23));
   translate: 50% -50%;
 }

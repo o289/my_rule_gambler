@@ -1,7 +1,6 @@
 // 登録済みゲームはここで true にしたものだけを選択可能にする。
 export const gameAvailability: Readonly<Record<string, boolean>> = {
   dice: true,
-  roulette: true,
   'card-table': false,
   // game:create availability entries
 };
