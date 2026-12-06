@@ -44,10 +44,17 @@ function App() {
     </Suspense>;
   }
   if (selected && previews) {
+    const listHref = `/?preview=${gamblerPreview}`;
+    if (selected === 'roulette') {
+      const Roulette = previews.roulette;
+      return <Suspense fallback={<div className="preview-loading" role="status">デモを読み込んでいます…</div>}>
+        <Roulette backHref={listHref} />
+      </Suspense>;
+    }
     const Preview = previews[selected];
     const label = options.find(option => option.id === selected)?.label ?? 'プレビュー';
     return <>
-      <a className="preview-back" href={`/?preview=${gamblerPreview}`} aria-label="デモ一覧に戻る">
+      <a className="preview-back" href={listHref} aria-label="デモ一覧に戻る">
         <span aria-hidden="true">←</span> デモ一覧
       </a>
       <Suspense fallback={<div className="preview-loading" role="status">デモを読み込んでいます…</div>}>

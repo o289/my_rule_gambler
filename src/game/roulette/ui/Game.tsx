@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Phase, Role } from '../model';
 import { betPosition, betTable, pockets, readAmount, redPockets, stake } from '../bets';
@@ -159,8 +159,8 @@ function Result({ view, elapsed }: { view: RouletteView; elapsed: number }) {
         `${view.players.find(player => player.id === expelled.id)?.name ?? expelled.id}（${roles[expelled.role]}）`).join('、')}</h2>
     </section>;
   }
-  if (view.phase === 'settlement' && result) {
-    const big = result.ledger.some(entry => entry.bigWin);
+  if (result) {
+    const big = view.phase === 'settlement' && result.ledger.some(entry => entry.bigWin);
     return <section className={big ? 'roulette-result big-win' : 'roulette-result'} role="status">
       <p>{big ? '大勝利' : '精算結果'}</p>
       <h2>出目 {result.pocket}</h2>
@@ -169,7 +169,10 @@ function Result({ view, elapsed }: { view: RouletteView; elapsed: number }) {
       </span>)}</div>
     </section>;
   }
-  return null;
+  return <section className="roulette-card">
+    <h2>{view.outcome === null ? '結果' : `出目 ${view.outcome}`}</h2>
+    {view.outcome === null && <p>抽選後に結果が表示されます。</p>}
+  </section>;
 }
 
 export default function Game({ room }: { room: string | null }) {
@@ -182,52 +185,105 @@ export default function Game({ room }: { room: string | null }) {
   return <RouletteMatch view={received.state} now={() => serverTime(received)} status={status} online={online} send={send} />;
 }
 
-export function RouletteMatch({ view, now, online, send, status, previewControls }: {
+const matchPanels = [
+  { id: 'turn', label: 'ターン・残り時間' },
+  { id: 'actions', label: '操作' },
+  { id: 'players', label: 'プレイヤー' },
+  { id: 'history', label: '履歴' },
+  { id: 'result', label: '結果' },
+] as const;
+const demoPanel = { id: 'demo', label: 'デモ操作' } as const;
+type PanelId = typeof matchPanels[number]['id'] | typeof demoPanel.id;
+
+export function RouletteMatch({ view, now, online, send, status, preview }: {
   view: RouletteView;
   now: () => number;
   online: boolean;
   send: Send;
   status?: string;
-  previewControls?: ReactNode;
+  preview?: { scene: number; controls: ReactNode; backHref: string };
 }) {
   const [, refresh] = useState(0);
+  const [openPanel, setOpenPanel] = useState<PanelId | null>(null);
+  const [sceneUnavailable, setSceneUnavailable] = useState(false);
+  const panelPrefix = useId();
+  const overlay = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const timer = window.setInterval(() => refresh(value => value + 1), 180);
     return () => window.clearInterval(timer);
   }, []);
+  useEffect(() => {
+    if (openPanel) overlay.current?.querySelector<HTMLElement>('section[data-panel]:not([hidden])')?.focus();
+  }, [openPanel]);
+
+  function closePanel() {
+    setOpenPanel(null);
+    opener.current?.focus();
+  }
+
+  const panels = preview ? [...matchPanels, demoPanel] : matchPanels;
   const currentTime = now();
   const remain = view.deadline === null ? null : Math.max(0, view.deadline - currentTime);
   const canAct = online && remain !== null && remain > 0;
   const observing = !view.self || view.players.some(player => player.id === view.self?.id && player.out);
-
-  return <main className="roulette" data-phase={view.phase} data-preview={previewControls ? true : undefined}>
-    <header className="roulette-header">
-      <div>{!previewControls && <a href="/">カジノ</a>}<h1>ルーレット <span>×</span> 人狼</h1></div>
+  const actionLabels: Partial<Record<Phase, string>> = {
+    betting: 'BETボード', dealer: 'ディーラー', discussion: '議論', voting: '投票・告発',
+  };
+  const actions: Partial<Record<Phase, ReactNode>> = {
+    betting: <Betting key={view.turn} view={view} enabled={canAct && Boolean(view.self?.mayBet)} send={send} />,
+    dealer: view.self?.role === 'dealer'
+      ? <Dealer view={view} enabled={canAct && view.self.maySpin && currentTime - view.phaseStartedAt >= view.settings.cameraMs} send={send} />
+      : <p className="roulette-notice">ディーラーの操作を待っています。</p>,
+    discussion: <section className="roulette-card">
+      <h2>議論</h2><p>BETと収支を確認し、ボイスチャットで話し合ってください。</p>
+    </section>,
+    voting: view.self?.role !== 'dealer' && !observing
+      ? <Voting view={view} enabled={canAct && Boolean(view.self?.mayVote)} send={send} />
+      : <p className="roulette-notice">投票・告発の結果を待っています。</p>,
+  };
+  const content: Record<PanelId, ReactNode> = {
+    turn: <section className="roulette-card">
+      <h2>ターン {view.turn} / {view.settings.maxTurns}</h2>
       <div className="roulette-phase">
-        <span>ターン {view.turn} / {view.settings.maxTurns}</span>
         <strong>{phases[view.phase]}</strong>
-        {remain !== null && <output aria-label="残り時間">{Math.ceil(remain / 1000)} 秒</output>}
+        {remain !== null && <time aria-label="残り時間" dateTime={`PT${Math.ceil(remain / 1000)}S`}>{Math.ceil(remain / 1000)} 秒</time>}
       </div>
-    </header>
-    {previewControls}
-    {status && <p className="roulette-notice" role="status">{status}</p>}
-    {observing && <p className="roulette-notice">観戦中</p>}
-    <div className="roulette-layout">
-      <div className="roulette-table">
-        <TableScene view={view} now={now} />
-        <Result view={view} elapsed={currentTime - view.phaseStartedAt} />
-        {view.phase === 'betting' && <Betting key={view.turn} view={view} enabled={canAct && Boolean(view.self?.mayBet)} send={send} />}
-        {view.phase === 'dealer' && (view.self?.role === 'dealer'
-          ? <Dealer view={view} enabled={canAct && view.self.maySpin && currentTime - view.phaseStartedAt >= view.settings.cameraMs} send={send} />
-          : <p className="roulette-notice">ディーラーの操作を待っています。</p>)}
-        {view.phase === 'discussion' && <section className="roulette-card">
-          <h2>議論</h2><p>BETと収支を確認し、ボイスチャットで話し合ってください。</p>
-        </section>}
-        {view.phase === 'voting' && (view.self?.role !== 'dealer' && !observing
-          ? <Voting view={view} enabled={canAct && Boolean(view.self?.mayVote)} send={send} />
-          : <p className="roulette-notice">投票・告発の結果を待っています。</p>)}
-      </div>
-      <div className="roulette-side"><PlayerTable view={view} /><History view={view} /></div>
+      {status && <p role="status">{status}</p>}
+      {observing && <p>観戦中</p>}
+      {sceneUnavailable && <p>この端末では3D表示を利用できません。</p>}
+    </section>,
+    actions: <div key={preview?.scene}>{actions[view.phase] ?? <p className="roulette-notice">この段階で行える操作はありません。</p>}</div>,
+    players: <PlayerTable key={preview?.scene} view={view} />,
+    history: <History key={preview?.scene} view={view} />,
+    result: <Result view={view} elapsed={currentTime - view.phaseStartedAt} />,
+    demo: preview?.controls,
+  };
+
+  return <main className="roulette roulette-match" aria-label="ルーレット × 人狼"
+    data-phase={view.phase} onKeyDown={event => {
+      if (event.key === 'Escape' && openPanel) {
+        event.preventDefault();
+        closePanel();
+      }
+    }}>
+    <TableScene key={preview?.scene} view={view} now={now} onUnavailable={setSceneUnavailable} />
+    <div className="roulette-overlay" ref={overlay}>
+      <nav className="roulette-launchers" aria-label="対戦メニュー">
+        {panels.map(panel => <button key={panel.id} type="button" id={`${panelPrefix}-${panel.id}-button`}
+          aria-controls={`${panelPrefix}-${panel.id}`} aria-expanded={openPanel === panel.id}
+          onClick={event => {
+            opener.current = event.currentTarget;
+            setOpenPanel(openPanel === panel.id ? null : panel.id);
+          }}>{panel.id === 'actions' ? actionLabels[view.phase] ?? panel.label : panel.label}</button>)}
+        <a href={preview?.backHref ?? '/'}>{preview ? 'デモ一覧に戻る' : 'カジノへ'}</a>
+      </nav>
+      {panels.map(panel => <section key={panel.id} className="roulette-panel" data-panel={panel.id}
+        hidden={openPanel !== panel.id} aria-labelledby={`${panelPrefix}-${panel.id}-button`}
+        id={`${panelPrefix}-${panel.id}`} tabIndex={-1}>
+        <div className="roulette-panel-toolbar"><button type="button" onClick={closePanel}>閉じる</button></div>
+        {content[panel.id]}
+      </section>)}
     </div>
   </main>;
 }
