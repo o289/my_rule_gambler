@@ -294,7 +294,7 @@ export function RouletteMatch({ view, now, online, send, status, preview }: {
             opener.current = event.currentTarget;
             setOpenPanel(openPanel === panel.id ? null : panel.id);
           }}>{panel.id === 'actions' ? actionLabels[view.phase] ?? panel.label : panel.label}</button>)}
-        <a href={preview?.backHref ?? '/'}>{preview ? 'デモ一覧に戻る' : 'カジノへ'}</a>
+        <a href={preview?.backHref ?? '/'}>{preview ? 'ルーレット一覧に戻る' : 'カジノへ'}</a>
       </nav>
       {panels.map(panel => <section key={panel.id} className="roulette-panel" data-panel={panel.id}
         hidden={openPanel !== panel.id} aria-labelledby={`${panelPrefix}-${panel.id}-button`}

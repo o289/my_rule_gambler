@@ -48,7 +48,7 @@ function App() {
     if (selected === 'roulette') {
       const Roulette = previews.roulette;
       return <Suspense fallback={<div className="preview-loading" role="status">デモを読み込んでいます…</div>}>
-        <Roulette backHref={listHref} />
+        <Roulette demoId={params.get('demo')} backHref={listHref} />
       </Suspense>;
     }
     const Preview = previews[selected];

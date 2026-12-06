@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { advanceDemo, commandDemo, createRouletteDemo, nextDemoTime, rouletteScenarios, skipDemo, viewRouletteDemo } from '../preview-data/roulette-demo';
+import {
+  advanceDemo, commandDemo, createRouletteDemo, nextDemoTime, resolveRoulettePreviewPage,
+  roulettePreviewHref, roulettePreviewPages, rouletteScenarios, skipDemo, viewRouletteDemo,
+} from '../preview-data/roulette-demo';
 import { rouletteSettings as settings } from '../../game/roulette/settings';
 
 function step(demo: ReturnType<typeof createRouletteDemo>) {
@@ -73,4 +76,72 @@ test('ディーラーの出目指定と市民の告発をデモ内だけに適�
   const accused = commandDemo(voting, { type: 'accuse', turn: 1 }, now + 100);
   assert.equal(viewRouletteDemo(accused).self?.mayVote, false);
   assert.equal(viewRouletteDemo(step(accused)).winner, 'citizens');
+});
+
+test('ルーレットの個別URLは5ページを解決し、未指定と未知の値は一覧に戻す', () => {
+  assert.equal(roulettePreviewHref(), '/?preview=roulette');
+  assert.equal(resolveRoulettePreviewPage(null), undefined);
+  assert.equal(resolveRoulettePreviewPage(''), undefined);
+  assert.equal(resolveRoulettePreviewPage('none'), undefined);
+
+  const expected = [
+    ['bet', 'betting', ['bet', 'chips']],
+    ['wheel', 'spinning', ['wheel', 'turn']],
+    ['settlement', 'settlement', ['settlement']],
+    ['decision', 'dealer', ['dealer', 'voting', 'expulsion', 'discussion']],
+    ['effects', 'spinning', ['big-win', 'victory']],
+  ] as const;
+  assert.deepEqual(roulettePreviewPages.map(page => page.id), expected.map(([id]) => id));
+  for (const [id, phase, scenarios] of expected) {
+    const url = new URL(roulettePreviewHref(id), 'http://localhost');
+    assert.equal(url.searchParams.get('preview'), 'roulette');
+    assert.equal(url.searchParams.get('demo'), id);
+    const page = resolveRoulettePreviewPage(url.searchParams.get('demo'));
+    assert.ok(page);
+    assert.deepEqual(page.scenarios, scenarios);
+    const initial = createRouletteDemo(page.scenarios[0], 100_000, false);
+    assert.equal(initial.state.phase, phase);
+    assert.equal(nextDemoTime(initial), null);
+  }
+  assert.deepEqual(roulettePreviewPages.flatMap(page => page.scenarios).sort(), rouletteScenarios.map(s => s.id).sort());
+});
+
+test('BET専用デモは金額変更・取消・確定を許可し、再作成すると初期状態に戻る', () => {
+  const start = 100_000;
+  const initial = createRouletteDemo('bet', start, false);
+  const bet = { type: 'set-bet', turn: 1, position: 7, coins: '20' };
+  assert.equal(commandDemo(initial, bet, start + 50), initial);
+
+  const running = createRouletteDemo('bet', start, true);
+  const placed = commandDemo(running, bet, start + 100);
+  const replaced = commandDemo(placed, { ...bet, coins: '40' }, start + 200);
+  const cancelled = commandDemo(replaced, { ...bet, coins: '0' }, start + 300);
+  const confirmed = commandDemo(cancelled, { type: 'confirm-bets', turn: 1 }, start + 400);
+  const ownBets = (demo: ReturnType<typeof createRouletteDemo>) => viewRouletteDemo(demo).players.find(p => p.id === 'guest')?.bets;
+  assert.deepEqual(ownBets(placed), [[7, '20']]);
+  assert.deepEqual(ownBets(replaced), [[7, '40']]);
+  assert.deepEqual(ownBets(cancelled), []);
+  assert.equal(viewRouletteDemo(confirmed).self?.mayBet, false);
+  assert.equal(step(confirmed).state.phase, 'betting');
+  assert.deepEqual(viewRouletteDemo(createRouletteDemo('bet', start, false)), viewRouletteDemo(initial));
+  const chips = createRouletteDemo('chips', start, true);
+  assert.equal(commandDemo(chips, bet, start + 100), chips);
+});
+
+test('ルーレットと配当の個別デモは同じ出目7を使い、同じ的中・外れを再生する', () => {
+  const start = 100_000;
+  const spinning = createRouletteDemo('wheel', start, true);
+  assert.equal(viewRouletteDemo(spinning).outcome, null);
+  const landing = step(spinning);
+  assert.equal(viewRouletteDemo(landing).outcome, 7);
+  const stopped = step(landing);
+  assert.equal(stopped.running, false);
+  assert.equal(stopped.state.phase, 'landing');
+
+  const payout = createRouletteDemo('settlement', start, true);
+  const view = viewRouletteDemo(payout);
+  assert.equal(view.outcome, 7);
+  assert.deepEqual(view.history[0]?.ledger.slice(0, 2).map(({ id, net }) => [id, net]),
+    [['wolf', '-100'], ['guest', '100']]);
+  assert.deepEqual(viewRouletteDemo(createRouletteDemo('settlement', start, true)), view);
 });
