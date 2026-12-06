@@ -6,17 +6,39 @@ import { rouletteSettings as settings } from '../../game/roulette/settings';
 import { readRouletteView } from '../../game/roulette/ui/match-view';
 
 export const rouletteScenarios = [
-  { id: 'chips', label: 'BETと取消' },
+  { id: 'bet', label: 'BET操作' },
+  { id: 'chips', label: 'チップの自動再生' },
+  { id: 'wheel', label: '出目7の回転と着地' },
+  { id: 'settlement', label: '出目7の配当と回収' },
   { id: 'turn', label: '1ターン再生' },
   { id: 'big-win', label: '大勝利' },
   { id: 'expulsion', label: '追放' },
   { id: 'victory', label: '陣営勝利' },
-  { id: 'dealer', label: 'ディーラー画面' },
+  { id: 'dealer', label: 'ディーラーの通常抽選・出目指定' },
   { id: 'discussion', label: '議論画面' },
-  { id: 'voting', label: '投票・告発画面' },
+  { id: 'voting', label: '市民の投票・告発' },
 ] as const;
 
 export type RouletteScenario = typeof rouletteScenarios[number]['id'];
+
+export const roulettePreviewPages = [
+  { id: 'bet', label: 'BET操作', description: '賭け先の選択、金額の変更・取消・確定', scenarios: ['bet', 'chips'] },
+  { id: 'wheel', label: 'ルーレット', description: 'ホイールの回転とボールの着地', scenarios: ['wheel', 'turn'] },
+  { id: 'settlement', label: '配当受け取り・支払い', description: '的中したBETへの配当と外れたチップの回収', scenarios: ['settlement'] },
+  { id: 'decision', label: '追放・イカサマ選択', description: 'ディーラーの抽選操作、市民の投票・告発、追放結果', scenarios: ['dealer', 'voting', 'expulsion', 'discussion'] },
+  { id: 'effects', label: '演出', description: '大勝利と陣営勝利の再生', scenarios: ['big-win', 'victory'] },
+] as const satisfies readonly { id: string; label: string; description: string; scenarios: readonly [RouletteScenario, ...RouletteScenario[]] }[];
+
+export type RoulettePreviewPage = typeof roulettePreviewPages[number];
+
+export function resolveRoulettePreviewPage(value: string | null) {
+  return roulettePreviewPages.find(page => page.id === value);
+}
+
+export function roulettePreviewHref(page?: RoulettePreviewPage['id']) {
+  return page === undefined ? '/?preview=roulette' : `/?preview=roulette&demo=${page}`;
+}
+
 type RouletteDemo = {
   scenario: RouletteScenario;
   state: RouletteState;
@@ -53,7 +75,7 @@ function advance(state: RouletteState) {
 
 function setup(scenario: RouletteScenario) {
   let state = createRoulette(seats, 0, () => 0);
-  if (scenario === 'chips') return state;
+  if (scenario === 'bet' || scenario === 'chips') return state;
   state = placeBet(state, 'guest', scenario === 'big-win' ? 'street' : 'red', '100', 0);
   state = placeBet(state, 'wolf', 'black', '100', 0);
   if (scenario === 'turn') return state;
@@ -68,7 +90,8 @@ function setup(scenario: RouletteScenario) {
   } else {
     state = advance(state);
   }
-  if (scenario === 'big-win') return state;
+  if (scenario === 'big-win' || scenario === 'wheel') return state;
+  if (scenario === 'settlement') return advance(advance(state));
   state = advance(advance(advance(state)));
   if (scenario === 'discussion') return state;
   state = advance(state);
@@ -91,6 +114,9 @@ export function createRouletteDemo(scenario: RouletteScenario, start: number, ru
 
 const chipDelays = [250, settings.chipMs + 550, settings.chipMs * 2 + 800];
 const holds: Partial<Record<RouletteScenario, readonly Phase[]>> = {
+  bet: ['betting'],
+  wheel: ['landing'],
+  settlement: ['settlement'],
   turn: ['settlement'],
   'big-win': ['settlement'],
   expulsion: ['expulsion'],
