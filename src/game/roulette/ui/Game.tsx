@@ -6,6 +6,7 @@ import { serverTime, useRoulette } from './connection';
 import type { RouletteView } from './match-view';
 import { betLabel } from './match-view';
 import TableScene from './TableScene';
+import type { BoardSelection } from './table-scene';
 import './roulette.css';
 
 const phases: Record<Phase, string> = {
@@ -14,8 +15,8 @@ const phases: Record<Phase, string> = {
 };
 const roles: Record<Role, string> = { citizen: '市民', wolf: '人狼', dealer: 'ディーラー' };
 const betKinds: Record<string, string> = {
-  straight: 'ストレート', split: 'スプリット', street: 'ストリート', trio: 'トリオ',
-  corner: 'コーナー', 'first-four': 'ファーストフォー', 'six-line': 'シックスライン',
+  split: 'スプリット', street: 'ストリート', trio: 'トリオ', corner: 'コーナー',
+  'first-four': 'ファーストフォー', 'six-line': 'シックスライン', straight: 'ストレート',
   dozen: 'ダズン', column: 'カラム', red: '赤', black: '黒', odd: '奇数', even: '偶数', low: '1–18', high: '19–36',
 };
 
@@ -69,43 +70,46 @@ function History({ view }: { view: RouletteView }) {
 type GameConnection = ReturnType<typeof useRoulette>;
 type Send = GameConnection['send'];
 
-function Betting({ view, enabled, send }: { view: RouletteView; enabled: boolean; send: Send }) {
-  const [position, setPosition] = useState(0);
+function Betting({ view, selection, send }: { view: RouletteView; selection: BoardSelection; send: Send }) {
   const [amount, setAmount] = useState('10');
+  const { enabled, position, select } = selection;
   const player = view.players.find(person => person.id === view.self?.id);
   const wager = player?.bets.find(([id]) => id === position)?.[1] ?? '0';
   const available = BigInt(player?.balance ?? '0') - stake(player?.bets ?? []) + BigInt(wager);
   const parsed = readAmount(amount);
   const bet = betPosition(position);
+  const label = bet ? betLabel(bet.id) : '';
+  const kind = bet ? betKinds[bet.kind] : '';
+  const target = kind === label ? label : kind + ' ' + label;
   function setBet(coins: string) {
-    send({ type: 'set-bet', turn: view.turn, position, coins });
+    if (enabled && bet) send({ type: 'set-bet', turn: view.turn, position: bet.id, coins });
   }
 
   return <section className="roulette-card roulette-betting">
     <div className="roulette-section-head"><h2>BETボード</h2><span>所持金 {player?.balance ? coins(player.balance) : '―'}</span></div>
-    <div className="roulette-number-board" aria-label="ストレートBET">
-      <button type="button" className="roulette-zero" data-color="green" aria-pressed={position === 0} disabled={!enabled} onClick={() => setPosition(0)}>0</button>
-      {Array.from({ length: 36 }, (_, index) => (index % 12) * 3 + 3 - Math.floor(index / 12)).map(number =>
-        <button type="button" key={number} data-color={color(number)} aria-pressed={position === number} disabled={!enabled}
-          onClick={() => setPosition(number)}>{number}</button>)}
-    </div>
-    <div className="roulette-bet-controls">
-      <label>BET箇所<select disabled={!enabled} value={position} onChange={event => setPosition(Number(event.target.value))}>
-        {Object.entries(betKinds).map(([kind, label]) => <optgroup key={kind} label={label}>
-          {betTable.filter(entry => entry.kind === kind).map(entry => <option key={entry.id} value={entry.id}>
-            {betLabel(entry.id)}（利益 {entry.profit}倍）
-          </option>)}
-        </optgroup>)}
+    <p className="roulette-bet-target" aria-live="polite">{bet ? target : '卓のBETボードで賭け先を選ぶ'}</p>
+    <details className="roulette-bet-picker">
+      <summary>スプリットなどをリストで選ぶ</summary>
+      <label>BET箇所<select disabled={!enabled} value={position ?? ''} onChange={event => select(Number(event.target.value))}>
+        <option value="" disabled>選択してください</option>
+        {Object.entries(betKinds).map(([kind, label]) =>
+          <optgroup key={kind} label={label}>
+            {betTable.filter(entry => entry.kind === kind).map(entry => <option key={entry.id} value={entry.id}>
+              {betLabel(entry.id)}（利益 {entry.profit}倍）
+            </option>)}
+          </optgroup>)}
       </select></label>
+    </details>
+    <div className="roulette-bet-controls">
       <label>設定額<input disabled={!enabled} value={amount} inputMode="numeric" pattern="[0-9]*" maxLength={36}
         onChange={event => setAmount(event.target.value)} /></label>
-      <button type="button" disabled={!enabled || available < 10n || parsed === undefined || parsed === '0' || BigInt(parsed) > available}
+      <button type="button" disabled={!enabled || !bet || available < 10n || parsed === undefined || parsed === '0' || BigInt(parsed) > available}
         onClick={() => { if (parsed !== undefined) setBet(parsed); }}>金額を設定</button>
-      <button type="button" disabled={!enabled || available === 0n || BigInt(wager) === available} onClick={() => setBet('all-in')}>ALL IN</button>
+      <button type="button" disabled={!enabled || !bet || available === 0n || BigInt(wager) === available} onClick={() => setBet('all-in')}>ALL IN</button>
       <button type="button" disabled={!enabled || wager === '0'} onClick={() => setBet('0')}>このBETを取消</button>
     </div>
     <div className="roulette-section-head roulette-bet-total">
-      <p>{bet && `${betKinds[bet.kind]} ${betLabel(position)}`} · 設定済み {coins(wager)} ／ 使用可能 {coins(available.toString())} コイン</p>
+      <p>設定済み {coins(wager)} ／ 使用可能 {coins(available.toString())} コイン</p>
       <button type="button" className="roulette-primary" disabled={!enabled} onClick={() => send({ type: 'confirm-bets', turn: view.turn })}>
         {player?.confirmed ? 'BET確定済み' : 'BETを確定'}
       </button>
@@ -204,6 +208,7 @@ export function RouletteMatch({ view, now, online, send, status, preview }: {
   preview?: { scene: number; controls: ReactNode; backHref: string };
 }) {
   const [, refresh] = useState(0);
+  const [selectedBet, setSelectedBet] = useState<{ turn: number; position: number; scene: number | undefined }>();
   const [openPanel, setOpenPanel] = useState<PanelId | null>(null);
   const [sceneUnavailable, setSceneUnavailable] = useState(false);
   const panelPrefix = useId();
@@ -227,11 +232,24 @@ export function RouletteMatch({ view, now, online, send, status, preview }: {
   const remain = view.deadline === null ? null : Math.max(0, view.deadline - currentTime);
   const canAct = online && remain !== null && remain > 0;
   const observing = !view.self || view.players.some(player => player.id === view.self?.id && player.out);
+  function canSelectBet(time: number) {
+    return online && !observing && view.phase === 'betting' && Boolean(view.self?.mayBet) &&
+      view.deadline !== null && time < view.deadline;
+  }
+  const selection: BoardSelection = {
+    enabled: canSelectBet(currentTime),
+    position: view.phase === 'betting' && selectedBet?.turn === view.turn && selectedBet.scene === preview?.scene ? selectedBet.position : null,
+    select: position => {
+      if (betPosition(position) && canSelectBet(now())) setSelectedBet({ turn: view.turn, position, scene: preview?.scene });
+    },
+  };
+
+
   const actionLabels: Partial<Record<Phase, string>> = {
     betting: 'BETボード', dealer: 'ディーラー', discussion: '議論', voting: '投票・告発',
   };
   const actions: Partial<Record<Phase, ReactNode>> = {
-    betting: <Betting key={view.turn} view={view} enabled={canAct && Boolean(view.self?.mayBet)} send={send} />,
+    betting: <Betting key={view.turn} view={view} selection={selection} send={send} />,
     dealer: view.self?.role === 'dealer'
       ? <Dealer view={view} enabled={canAct && view.self.maySpin && currentTime - view.phaseStartedAt >= view.settings.cameraMs} send={send} />
       : <p className="roulette-notice">ディーラーの操作を待っています。</p>,
@@ -267,7 +285,7 @@ export function RouletteMatch({ view, now, online, send, status, preview }: {
         closePanel();
       }
     }}>
-    <TableScene key={preview?.scene} view={view} now={now} onUnavailable={setSceneUnavailable} />
+    <TableScene key={preview?.scene} view={view} now={now} selection={selection} onUnavailable={setSceneUnavailable} />
     <div className="roulette-overlay" ref={overlay}>
       <nav className="roulette-launchers" aria-label="対戦メニュー">
         {panels.map(panel => <button key={panel.id} type="button" id={`${panelPrefix}-${panel.id}-button`}
