@@ -1,5 +1,5 @@
 import { betPosition, isAmount, isPocket, readBets } from '../bets';
-import type { Phase, Role } from '../model';
+import type { FinalView, Phase, Role } from '../model';
 import { isRecord } from '../protocol';
 import { rouletteSettings } from '../settings';
 
@@ -90,13 +90,16 @@ export function readRouletteView(value: unknown) {
     || !integer(value.phaseStartedAt) || !integer(value.serverTime)
     || !(value.deadline === null || integer(value.deadline)) || !(value.outcome === null || isPocket(value.outcome))
     || !(value.winner === null || value.winner === 'citizens' || value.winner === 'wolves')) return undefined;
+  const rawFinalView = value.finalView;
+  const finalView: FinalView | undefined = rawFinalView === 'wheel' || rawFinalView === 'dealer' ? rawFinalView : undefined;
+  if (rawFinalView !== undefined && (value.phase !== 'finished' || finalView === undefined)) return undefined;
   const players = readList(value.players, 8, readPlayer);
   const history = readList(value.history, rouletteSettings.maxTurns, readTurn);
   const self = value.self === null ? null : readSelf(value.self);
   const settings = readSettings(value.settings);
   if (!players || !history || self === undefined || !settings) return undefined;
   return { phase: value.phase, turn: value.turn, serverTime: value.serverTime, phaseStartedAt: value.phaseStartedAt,
-    deadline: value.deadline, outcome: value.outcome, winner: value.winner, players, history, self, settings };
+    deadline: value.deadline, outcome: value.outcome, winner: value.winner, players, history, self, settings, finalView };
 }
 
 export type RouletteView = NonNullable<ReturnType<typeof readRouletteView>>;

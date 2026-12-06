@@ -17,6 +17,7 @@ export function projectRoulette(state: RouletteState, viewer: string, now = Date
     phaseStartedAt: state.phaseStartedAt,
     deadline: state.deadline,
     winner: state.winner,
+    ...(state.finalView === undefined ? {} : { finalView: state.finalView }),
     outcome: state.phase === 'landing' ? state.spin?.pocket ?? null : state.history.find(record => record.turn === state.turn)?.pocket ?? null,
     history: state.history.map(record => ({
       ...record,

@@ -3,6 +3,7 @@ import type { Bet } from './bets';
 export type Role = 'citizen' | 'wolf' | 'dealer';
 export type Phase = 'betting' | 'dealer' | 'spinning' | 'landing' | 'settlement' | 'discussion' | 'voting' | 'expulsion' | 'finished';
 export type Winner = 'citizens' | 'wolves';
+export type FinalView = 'wheel' | 'dealer';
 export type ExitReason = 'bankrupt' | 'accusation' | 'vote';
 
 export type Player = {
@@ -47,4 +48,5 @@ export type RouletteState = {
   spin: Spin | null;
   history: readonly TurnRecord[];
   winner: Winner | null;
+  finalView?: FinalView;
 };

@@ -18,10 +18,6 @@ function spin(turn: number, progress: number) {
   };
 }
 
-export function focusOnWheel(phase: Phase) {
-  return phase === 'dealer' || phase === 'spinning' || phase === 'landing' || phase === 'settlement';
-}
-
 export function wheelMotion(phase: Phase, turn: number, elapsed: number, spinMs: number, landingMs: number, pocket: number | null) {
   if (phase === 'spinning') {
     const motion = spin(turn, clamp(elapsed / spinMs));

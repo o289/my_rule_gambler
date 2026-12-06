@@ -1,7 +1,8 @@
 import * as three from 'three';
 import { betPosition, redPockets } from '../bets';
 import { betBoard, betBoardPoint, betBoardTiles, betBoardTileSelected, pickBoardBet } from './bet-board';
-import { focusOnWheel, pocketAngle, wheelMotion, wheelPockets } from './wheel-motion';
+import { pocketAngle, wheelMotion, wheelPockets } from './wheel-motion';
+import { dealerSeat, rouletteWheel, tableCameraFov, tableCameraPose, tableCameraVerticalOffset } from './table-camera';
 import type { RouletteView } from './match-view';
 
 export type BoardSelection = {
@@ -11,8 +12,6 @@ export type BoardSelection = {
 };
 export type TableFrame = { view: RouletteView; now: () => number; selection: BoardSelection };
 
-const wheelX = -2.15;
-const wheelZ = -0.65;
 const brass = 0xb58843;
 
 function point(angle: number, radius: number, y: number) {
@@ -126,9 +125,8 @@ export async function makeTableScene(host: HTMLElement, read: () => TableFrame) 
   renderer.toneMapping = three.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.45;
   host.append(renderer.domElement);
-  const camera = new three.PerspectiveCamera(40, 1, 0.1, 50);
-  camera.position.set(0, 3.6, 6.6);
-  const look = new three.Vector3();
+  const camera = new three.PerspectiveCamera(tableCameraFov, 1, 0.1, 100);
+  let aspect = 1;
   const gold = new three.MeshStandardMaterial({ color: brass, metalness: 0.42, roughness: 0.37 });
   const wood = new three.MeshStandardMaterial({ color: 0x332018, roughness: 0.36 });
   const felt = new three.MeshStandardMaterial({ color: 0x173d30, roughness: 0.92 });
@@ -179,12 +177,27 @@ export async function makeTableScene(host: HTMLElement, read: () => TableFrame) 
   }
   canvas.addEventListener('click', selectBoard);
 
+  const dealerSignMap = textTexture(384, 120, ctx => {
+    ctx.fillStyle = '#211a13';
+    ctx.fillRect(0, 0, 384, 120);
+    ctx.strokeStyle = '#deb96e';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(6, 6, 372, 108);
+    ctx.fillStyle = '#fff0c8';
+    ctx.font = '600 56px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('ディーラー席', 192, 60);
+  });
+  const dealerSign = mesh(new three.PlaneGeometry(dealerSeat.width, dealerSeat.height),
+    new three.MeshBasicMaterial({ map: dealerSignMap }), scene, dealerSeat.x, dealerSeat.y, dealerSeat.z);
+
   const stand = new three.Group();
   const wheel = new three.Group();
-  stand.position.set(wheelX, 0, wheelZ);
+  stand.position.set(rouletteWheel.x, 0, rouletteWheel.z);
   scene.add(stand);
   stand.add(wheel);
-  mesh(cylinder(1.7, 0.23), wood, stand, 0, -0.005);
+  mesh(cylinder(rouletteWheel.radius, 0.23), wood, stand, 0, -0.005);
   for (const [inner, outer, height] of [[1.58, 1.69, 0.21], [1.44, 1.48, 0.205], [0.82, 0.87, 0.17]] as const) {
     mesh(ring(inner, outer), gold, stand, 0, height);
   }
@@ -266,17 +279,13 @@ export async function makeTableScene(host: HTMLElement, read: () => TableFrame) 
   const resize = new ResizeObserver(() => {
     const { clientWidth: width, clientHeight: height } = host;
     if (width === 0 || height === 0) return;
-    const aspect = width / height;
-    camera.zoom = Math.min(1, aspect / 2);
-    // Keep the table above the controls when the viewport is tall.
-    const verticalOffset = Math.round(height * Math.min(0.12, Math.max(0, (1.2 - aspect) * 0.18)));
-    camera.setViewOffset(width, height, 0, verticalOffset, width, height);
+    aspect = width / height;
+    camera.setViewOffset(width, height, 0, Math.round(height * tableCameraVerticalOffset), width, height);
     renderer.setPixelRatio(Math.min(1.75, devicePixelRatio));
     renderer.setSize(width, height, false);
   });
   resize.observe(host);
   let raf = 0;
-  let wheelFocus = 0;
   function render() {
     const { view, now: getNow, selection } = read();
     const now = getNow();
@@ -292,15 +301,12 @@ export async function makeTableScene(host: HTMLElement, read: () => TableFrame) 
     ball.visible = view.phase === 'spinning' || view.outcome !== null;
     const bounced = view.phase === 'landing' ? bounce[Math.floor(motion.bounce * 120)] ?? 0 : 0;
     ball.position.copy(point(motion.angle, motion.radius, motion.height + bounced));
-    const focused = focusOnWheel(view.phase);
-    const amount = Math.min(1, elapsed / view.settings.cameraMs);
-    const smooth = amount * amount * (3 - 2 * amount);
-    if (view.phase === 'dealer') wheelFocus = smooth;
-    else if (focused) wheelFocus = 1;
-    else if (view.phase === 'discussion') wheelFocus = 1 - smooth;
-    else wheelFocus = 0;
-    look.set(1.25 - wheelFocus * 2.85, 0, -0.58);
-    camera.lookAt(look);
+    const pose = tableCameraPose(view.phase, view.turn, elapsed, view.settings.cameraMs, aspect, view.finalView);
+    camera.position.set(...pose.position);
+    camera.up.set(...pose.up);
+    camera.lookAt(...pose.target);
+    dealerSign.visible = view.phase === 'discussion' || view.phase === 'voting' || view.phase === 'expulsion'
+      || (view.phase === 'finished' && view.finalView !== 'wheel');
     if (lastView !== view) {
       updateChips(view, now);
       lastView = view;
