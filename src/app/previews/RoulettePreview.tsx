@@ -7,7 +7,7 @@ function clock() {
   return Math.floor(performance.timeOrigin + performance.now());
 }
 
-export default function RoulettePreview() {
+export default function RoulettePreview({ backHref }: { backHref: string }) {
   const [session, setSession] = useState(() => ({
     scene: 0, demo: createRouletteDemo('chips', clock(), false),
   }));
@@ -29,10 +29,10 @@ export default function RoulettePreview() {
     setSession(current => ({ scene: current.scene + 1, demo: createRouletteDemo(scenario, clock(), running) }));
   }
 
-  return <RouletteMatch key={scene} view={view} now={demo.running ? clock : () => demo.pausedAt}
+  return <RouletteMatch view={view} now={demo.running ? clock : () => demo.pausedAt}
     online={demo.running && scenario !== 'chips'}
     send={command => setSession(current => ({ ...current, demo: commandDemo(current.demo, command, clock()) }))}
-    previewControls={<section className="roulette-card roulette-preview-controls" aria-label="デモ操作">
+    preview={{ scene, backHref, controls: <section className="roulette-card roulette-preview-controls" aria-label="デモ操作">
       <h2>開発用プレビュー</h2>
       <div className="roulette-inline">
         <label>シナリオ <select value={scenario} onChange={event => {
@@ -48,5 +48,5 @@ export default function RoulettePreview() {
             ? { ...current, demo: skipDemo(demo, clock()) } : current)}>次の段階へ</button>}
         <output aria-live="polite">{demo.running ? '再生中' : '停止中'}</output>
       </div>
-    </section>} />;
+    </section> }} />;
 }

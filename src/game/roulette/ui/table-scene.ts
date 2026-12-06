@@ -123,9 +123,7 @@ async function makeBounce() {
 export async function makeTableScene(host: HTMLElement, read: () => TableFrame) {
   const bounce = await makeBounce();
   const scene = new three.Scene();
-  scene.background = new three.Color(0x111313);
-  scene.fog = new three.Fog(0x111313, 10, 28);
-  const renderer = new three.WebGLRenderer({ antialias: true });
+  const renderer = new three.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(1.75, devicePixelRatio));
   renderer.outputColorSpace = three.SRGBColorSpace;
   renderer.toneMapping = three.ACESFilmicToneMapping;
@@ -248,10 +246,15 @@ export async function makeTableScene(host: HTMLElement, read: () => TableFrame) 
   }
 
   const resize = new ResizeObserver(() => {
-    camera.aspect = Math.max(1, host.clientWidth) / Math.max(1, host.clientHeight);
-    camera.fov = camera.aspect < 1.15 ? 53 : 40;
-    camera.updateProjectionMatrix();
-    renderer.setSize(host.clientWidth, host.clientHeight);
+    const { clientWidth: width, clientHeight: height } = host;
+    if (width === 0 || height === 0) return;
+    const aspect = width / height;
+    camera.zoom = Math.min(1, aspect / 2);
+    // Keep the table above the controls when the viewport is tall.
+    const verticalOffset = Math.round(height * Math.min(0.12, Math.max(0, (1.2 - aspect) * 0.18)));
+    camera.setViewOffset(width, height, 0, verticalOffset, width, height);
+    renderer.setPixelRatio(Math.min(1.75, devicePixelRatio));
+    renderer.setSize(width, height, false);
   });
   resize.observe(host);
   let raf = 0;
